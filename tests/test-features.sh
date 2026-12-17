@@ -16,6 +16,7 @@ cp "$ROOT/bin/caution" "$SB/home/bin/caution"
 cp "$ROOT/config/starship.toml" "$SB/home/config/starship.toml"
 cp "$ROOT/config/themes.conf" "$SB/home/config/themes.conf"
 cp "$ROOT/config/styles.conf" "$SB/home/config/styles.conf"
+cp "$ROOT/config/icons.conf" "$SB/home/config/icons.conf"
 cp "$ROOT/VERSION" "$SB/home/VERSION"
 chmod +x "$SB/home/bin/caution"
 for t in starship zoxide fzf; do
@@ -50,6 +51,36 @@ run stripes 3 >/dev/null 2>&1
 check "stripes 3 gives 3 bands + return" "$([ "$(count_chev)" -eq 6 ] && echo yes || echo no)"
 run stripes on >/dev/null 2>&1
 check "stripes on restores 5 bands" "$([ "$(count_chev)" -eq 8 ] && echo yes || echo no)"
+
+icon_glyph() { awk -F'|' -v id="$1" '$1==id{print $3; exit}' "$SB/home/config/icons.conf"; }
+default_icon="$(icon_glyph shield-lock)"
+check "default icon shield-lock in username format" "$(grep -q 'icon=shield-lock' "$SB/home/active/starship.toml" && grep -qF "format = '[ $default_icon \$user ](\$style)'" "$SB/home/active/starship.toml" && echo yes || echo no)"
+check "15 icons + off listed" "$([ "$(run icons | tail -n +2 | wc -l | tr -d ' ')" -eq 16 ] && echo yes || echo no)"
+
+icons_ok=yes; glyph_ok=yes
+while IFS='|' read -r iid iname iglyph inf icat; do
+  [ -n "$iid" ] || continue
+  run icon "$iid" >/dev/null 2>&1 || { icons_ok=no; break; }
+  grep -q "icon=$iid" "$SB/home/active/starship.toml" || { icons_ok=no; break; }
+  grep -qF "format = '[ $iglyph \$user ](\$style)'" "$SB/home/active/starship.toml" || { glyph_ok=no; break; }
+done < "$SB/home/config/icons.conf"
+check "every icon applies" "$icons_ok"
+check "every icon glyph precedes username in pill" "$glyph_ok"
+
+run icon "Secret Agent" >/dev/null 2>&1
+check "icon by name resolves secret-agent" "$(grep -q 'icon=secret-agent' "$SB/home/active/starship.toml" && echo yes || echo no)"
+run icon nf-md-radar >/dev/null 2>&1
+check "icon by nf name resolves radar" "$(grep -q 'icon=radar' "$SB/home/active/starship.toml" && echo yes || echo no)"
+run icon off >/dev/null 2>&1
+check "icon off removes glyph from user pill" "$(grep -q 'icon=off' "$SB/home/active/starship.toml" && grep -qF "format = '[ \$user ](\$style)'" "$SB/home/active/starship.toml" && echo yes || echo no)"
+if run icon no-such-icon >/dev/null 2>&1; then check "bad icon rejected" no; else ok "bad icon rejected"; fi
+
+run icon ninja >/dev/null 2>&1
+run theme dracula >/dev/null 2>&1
+check "theme switch keeps icon" "$(grep -q 'theme=dracula' "$SB/home/active/starship.toml" && grep -q 'icon=ninja' "$SB/home/active/starship.toml" && echo yes || echo no)"
+run icon shield-lock >/dev/null 2>&1
+check "icon switch keeps theme" "$(grep -q 'theme=dracula' "$SB/home/active/starship.toml" && grep -q 'icon=shield-lock' "$SB/home/active/starship.toml" && echo yes || echo no)"
+run theme gruvbox >/dev/null 2>&1
 
 check "45 themes listed" "$([ "$(run themes | tail -n +2 | wc -l | tr -d ' ')" -eq 45 ] && echo yes || echo no)"
 check "30 styles listed" "$([ "$(run styles | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"
@@ -88,6 +119,8 @@ if [ -n "$STARSHIP_BIN" ]; then
   run theme gruvbox >/dev/null 2>&1
   base_render="$(render_active)"
   check "gruvbox render carries theme accent and red stripe" "$(grep -qF '48;2;214;93;14' <<< "$base_render" && grep -qF '48;2;204;36;29' <<< "$base_render" && echo yes || echo no)"
+  plain_base="$(printf '%s' "$base_render" | sed -e 's/\x1b\[[0-9;]*m//g')"
+  check "rendered user pill shows icon glyph" "$(grep -qF "$default_icon" <<< "$plain_base" && echo yes || echo no)"
   render_ok=yes; distinct_ok=yes
   while IFS='|' read -r tid _title accent accent2 bg1 fg0 green red; do
     [ -n "$tid" ] || continue
@@ -150,5 +183,6 @@ if [ -n "$STARSHIP_BIN" ]; then
 fi
 
 check "settings prints state" "$(run settings | grep -q '^CLOCK=off$' && echo yes || echo no)"
+check "settings prints icon" "$(run settings | grep -q '^ICON=shield-lock$' && echo yes || echo no)"
 printf '\n[features] %d passed · %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

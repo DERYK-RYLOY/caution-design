@@ -1,15 +1,16 @@
 # caution design
 
-A starship prompt for Termux with real rounded ribbon caps, no icons, and a
-configurable look: 30 prompt styles, 45 color themes, clock off by default,
-and a one-shot installer. Built for a 59-column phone screen.
+A starship prompt for Termux with real rounded ribbon caps, a selectable Nerd
+Font user-pill icon, and a configurable look: 30 prompt styles, 45 color
+themes, 15 user-pill icons, clock off by default, and a one-shot installer.
+Built for a 59-column phone screen.
 
 **Version:** 1.0.0 · **License:** MIT (code), SIL OFL 1.1 (bundled font)
 
 ## The design
 
 ```
- u0_a199  caution-design 
+ 󰦝 u0_a199  caution-design 
 ➜
 ```
 
@@ -17,7 +18,9 @@ and a one-shot installer. Built for a 59-column phone screen.
   as its foreground and no background, so the half-circle glyph itself becomes
   the rectangle's curved end against the terminal background. left U+E0B6 in
   the accent color, right U+E0B4 in dark
-- orange pill = current user (`u0_a199` on Termux); no icon glyph
+- orange pill = selectable Nerd Font icon + current user (`u0_a199` on
+  Termux), rendered as `<icon> user` inside the accent pill; 15 choices,
+  switched live with `caution icon <id|name>` and disabled with `caution icon off`
 - yellow pill = directory + tiny git branch icon (``), merged; one-level
   truncation configurable (`name`, `smart`, `full`). No branch name text, no
   git status counts (modified/untracked/ahead/behind/staged) — the icon
@@ -30,7 +33,8 @@ and a one-shot installer. Built for a 59-column phone screen.
   then returns to the pill before the rounded cap (5 bands by default,
   `caution stripes`)
 - `add_newline = false`; prompt is one line plus the green/red `➜` line
-- no decorative gradient bands, no terminal/folder/git/lang/clock icons
+- only two icons exist: the selected user-pill glyph and the tiny git branch
+  glyph; no terminal/folder/lang/clock icons, no decorative gradient bands
 
 Palette is trimmed to what carries state: accent (user), accent2 (directory +
 git), dark (time/duration), green (success arrow), red (error arrow),
@@ -45,6 +49,7 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 | --- | --- | --- | --- |
 | theme | `gruvbox` | `caution theme <name>` | 45 themes, `caution themes` |
 | style | `1` | `caution style <id\|name>` | 30 styles, `caution styles` |
+| icon | `shield-lock` | `caution icon <id\|name\|off>` | 15 user-pill icons, `caution icons` |
 | clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
 | directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
 | duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
@@ -75,6 +80,37 @@ bands are tuned per theme for legible pill text and distinct adjacent bands.
 
 Theme definitions live in `config/themes.conf`: `id|title|accent|accent2|bg1|fg0|green|red`.
 Add a line to add a theme; it shows up in `caution themes` immediately.
+
+### Icons (15)
+
+Every icon is a real Nerd Font glyph verified against the bundled
+`JetBrainsMonoNerdFontMono-Regular.ttf` and rendered inside the accent user
+pill before the username (`<icon> u0_a199`). Switching icons rewrites the
+username module only — theme, style, directory, and toggles stay untouched.
+`caution icon off` removes the glyph and keeps the plain `u0_a199` pill.
+
+| id | name | glyph source | codepoint | style |
+| --- | --- | --- | --- | --- |
+| `hackerrank` | HackerRank | `nf-fa-hackerrank` | `U+EEA5` | hacker / competitive coder |
+| `github` | GitHub | `nf-fa-github` | `U+F09B` | software engineer |
+| `incognito` | Incognito | `nf-md-incognito` | `U+F05F9` | hat + glasses hacker |
+| `shield-lock` | Shield Lock | `nf-md-shield_lock` | `U+F099D` | hardened cyber security (default) |
+| `shield-bug` | Shield Bug | `nf-md-shield_bug` | `U+F13DA` | security research / bug bounty |
+| `ninja` | Ninja | `nf-fa-user_ninja` | `U+EDCE` | masked ninja hacker |
+| `secret-agent` | Secret Agent | `nf-fa-user_secret` | `U+F21B` | spy in fedora + shades |
+| `radar` | Radar | `nf-md-radar` | `U+F0437` | recon sweep |
+| `fingerprint` | Fingerprint | `nf-md-fingerprint` | `U+F0237` | forensics / identity |
+| `shield-key` | Shield Key | `nf-md-shield_key` | `U+F0BC4` | keyed cyber defense |
+| `skull-scan` | Skull Scan | `nf-md-skull_scan` | `U+F14C7` | offensive threat scanner |
+| `cctv` | CCTV | `nf-md-cctv` | `U+F07AE` | surveillance camera |
+| `wireshark` | Wireshark | `nf-custom-wireshark` | `U+E6BA` | packet-analysis fin |
+| `bug-check` | Bug Check | `nf-md-bug_check` | `U+F0A2E` | verified bug bounty |
+| `code-laptop` | Code Laptop | `nf-fa-laptop_code` | `U+EEA7` | software engineer laptop |
+
+`caution icon` accepts an id, a display name (`"Secret Agent"`), or a Nerd
+Font glyph name (`nf-md-radar`); `caution icon off` disables it. Icon
+definitions live in `config/icons.conf`: `id|name|glyph|nf_name|category`.
+Add a row to add another icon; it shows up in `caution icons` immediately.
 
 ### Styles (30)
 
@@ -165,6 +201,9 @@ caution themes         # list 45 themes, mark current
 caution theme dracula  # switch theme
 caution styles         # list 30 styles, mark current
 caution style 14       # switch style by id or name
+caution icons          # list 15 user-pill icons + off, mark current
+caution icon ninja     # switch user-pill icon by id or name
+caution icon off       # disable the user-pill icon
 caution clock on       # show the clock; off hides it (default off)
 caution duration off   # hide slow-command duration
 caution stripes 5      # end-of-bar chevron ribbon stepping through theme colors, one per band
@@ -203,13 +242,15 @@ STARSHIP=/path/to/starship REQUIRE_STARSHIP=1 bash tests/run.sh
 ```
 
 The render suite checks cap/chevron counts, palette bands, two-line output,
-git branch icon with no branch-name text or status counts even in a dirty
-repo, and status 127 with the real starship binary. The CLI suite
-checks config generation, cache seeding, `RPROMPT` removal, static
+the user-pill icon glyph, git branch icon with no branch-name text or status
+counts even in a dirty repo, and status 127 with the real starship binary. The CLI suite
+checks config generation, default icon wiring, cache seeding, `RPROMPT` removal, static
 continuation, shell syntax, version, and symlink-resolved home. The features
-suite checks all 45 themes, all 30 styles rendering clean, clock off by
-default and on when toggled, directory modes, duration toggle, and the
-end-of-bar theme-colored stripes (band count, colors, on/off). It also
-switches through the 15 new themes and checks that every palette role is
-rewritten and the live rendered prompt changes accent, pill, and stripe
+suite checks all 45 themes, all 30 styles rendering clean, all 15 icons
+applying with the glyph placed before the username in the pill, icon
+on/off/name/nf-name lookup, icon and theme switches preserving each other,
+clock off by default and on when toggled, directory modes, duration toggle,
+and the end-of-bar theme-colored stripes (band count, colors, on/off). It
+also switches through the 15 new themes and checks that every palette role
+is rewritten and the live rendered prompt changes accent, pill, and stripe
 colors, then restores gruvbox unchanged.
