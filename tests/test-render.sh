@@ -43,9 +43,13 @@ check "no decorative aqua band" "$(printf '%s' "$out" | grep -q '104;157;106' &&
 if (cd "$SB/repo" && git init -q && git symbolic-ref HEAD refs/heads/main &&
     printf seed > seed.txt && git add seed.txt &&
     git -c user.email=caution@local -c user.name=caution commit -q -m init) >/dev/null 2>&1; then
+  printf 'dirty\n' >> "$SB/repo/seed.txt"
+  printf 'extra\n' > "$SB/repo/extra.txt"
   out="$(render "$SB/repo")"; err="$(cat "$SB/err")"
   check "repo render clean" "$([ -z "$err" ] && echo yes || echo no)"
   check "git branch shown" "$(printf '%s' "$out" | grep -q 'main' && echo yes || echo no)"
+  plain="$(printf '%s' "$out" | sed -e 's/\x1b\[[0-9;]*m//g')"
+  check "dirty repo hides git status counts" "$(grep -q 'main' <<< "$plain" && ! grep -qE '[!+↑↓×~]' <<< "$plain" && echo yes || echo no)"
   a="$(printf '%s' "$out" | { grep -oF "$ARROW" || true; } | wc -l | tr -d ' ')"
   check "two pill chevrons + six stripe chevrons in repo" "$([ "$a" -eq 8 ] && echo yes || echo no)"
 else

@@ -79,6 +79,7 @@ check "15 new themes rewrite full palette" "$recolor_ok"
 run theme ember-pit >/dev/null 2>&1
 fmt_line="$(sed -n 's/^format = //p' "$SB/home/active/starship.toml")"
 check "bar format binds palette roles" "$(grep -qF 'fg:accent bg:accent2' <<< "$fmt_line" && grep -qF 'fg:accent2 bg:bg1' <<< "$fmt_line" && grep -qF 'fg:green bg:red' <<< "$fmt_line" && ! grep -qE '#[0-9a-fA-F]{6}' <<< "$fmt_line" && echo yes || echo no)"
+check "no git status module in active config" "$(! grep -q 'git_status' "$SB/home/active/starship.toml" && echo yes || echo no)"
 
 if [ -n "$STARSHIP_BIN" ]; then
   render_active() { (cd "$SB/home" && STARSHIP_SHELL=zsh STARSHIP_CONFIG="$SB/home/active/starship.toml" "$STARSHIP_BIN" prompt --path "$SB/home" --status 0 2>/dev/null); }

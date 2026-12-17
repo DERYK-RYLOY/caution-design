@@ -18,8 +18,9 @@ and a one-shot installer. Built for a 59-column phone screen.
   the rectangle's curved end against the terminal background. left U+E0B6 in
   the accent color, right U+E0B4 in dark
 - orange pill = current user (`u0_a199` on Termux); no icon glyph
-- yellow pill = directory + git branch/status, merged; one-level truncation
-  configurable (`name`, `smart`, `full`)
+- yellow pill = directory + git branch, merged; one-level truncation
+  configurable (`name`, `smart`, `full`). Branch name only — git status
+  counts (modified/untracked/ahead/behind/staged) are never rendered
 - dark pill = clock and command duration; **clock is off by default** and
   toggled with `caution clock on`; duration appears when a command takes
   1.5s or longer; at the very end of the bar, right before the final curve,
@@ -201,7 +202,8 @@ STARSHIP=/path/to/starship REQUIRE_STARSHIP=1 bash tests/run.sh
 ```
 
 The render suite checks cap/chevron counts, palette bands, two-line output,
-git branch, and status 127 with the real starship binary. The CLI suite
+git branch with no status counts even in a dirty repo, and status 127 with
+the real starship binary. The CLI suite
 checks config generation, cache seeding, `RPROMPT` removal, static
 continuation, shell syntax, version, and symlink-resolved home. The features
 suite checks all 45 themes, all 30 styles rendering clean, clock off by

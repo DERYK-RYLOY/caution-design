@@ -105,7 +105,7 @@ gen_config() {
   local sid sname geom cl cr sep wl wr sdesc
   IFS='|' read -r sid sname geom cl cr sep wl wr sdesc <<< "$srow"
 
-  local u_style d_style bg_style u_fmt d_fmt gb_fmt gs_fmt dur_fmt time_fmt
+  local u_style d_style bg_style u_fmt d_fmt gb_fmt dur_fmt time_fmt
   local f_main sep_style st_end
   local trunc_len=1 trunc_sym="" trunc_repo=false
   st_end="$(stripes_for bg1)"
@@ -125,13 +125,12 @@ gen_config() {
       u_fmt='[ $user ]($style)'
       d_fmt='[ $path ]($style)'
       gb_fmt='[ $branch ]($style)'
-      gs_fmt='[ $all_status$ahead_behind]($style)'
       dur_fmt='[ $duration ]($style)'
       time_fmt='[ $time ]($style)'
       if [ "$geom" = pill ]; then
-        f_main="[${cl}](fg:accent)\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${cr}](fg:bg1)\$line_break\$character"
+        f_main="[${cl}](fg:accent)\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${cr}](fg:bg1)\$line_break\$character"
       else
-        f_main="\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${sep}](fg:bg1)\$line_break\$character"
+        f_main="\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${sep}](fg:bg1)\$line_break\$character"
       fi
       sep_style=""
       ;;
@@ -148,11 +147,10 @@ gen_config() {
         d_fmt='[ $path ]($style)'
         gb_fmt='[ $branch ]($style)'
       fi
-      gs_fmt='[ $all_status$ahead_behind]($style)'
       dur_fmt='[ $duration ]($style)'
       time_fmt='[ $time ]($style)'
       sep_style="fg:fg0 dimmed"
-      f_main="\$username[${sep}](${sep_style})\$directory\$git_branch\$git_status[${sep}](${sep_style})\$cmd_duration\$time\$line_break\$character"
+      f_main="\$username[${sep}](${sep_style})\$directory\$git_branch[${sep}](${sep_style})\$cmd_duration\$time\$line_break\$character"
       ;;
     *) bad "unknown geometry: $geom"; return 1 ;;
   esac
@@ -195,19 +193,6 @@ gen_config() {
     "format = '$gb_fmt'" \
     'truncation_length = 10' \
     'truncation_symbol = "…"' \
-    '' \
-    '[git_status]' \
-    "style = \"$d_style\"" \
-    "format = '$gs_fmt'" \
-    'ahead = " ↑$count"' \
-    'behind = " ↓$count"' \
-    'diverged = " ↑$ahead_count ↓$behind_count"' \
-    'untracked = " +$count"' \
-    'modified = " !$count"' \
-    'staged = " +$count"' \
-    'renamed = " ~$count"' \
-    'conflicted = " ×$count"' \
-    'stashed = " $" ' \
     '' \
     '[cmd_duration]' \
     'min_time = 1500' \
