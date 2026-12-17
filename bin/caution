@@ -77,19 +77,23 @@ style_lookup() {
 
 # ---------------------------------------------------------------- generator
 
-# thin chevron lines (U+E0B1) cut in the pill color, theme colors between them,
-# drawn once at the very end of the bar just before the final curve
+# end-of-bar chevron stripes: filled chevron transitions step through theme
+# colors, each band carries one thin pill-colored chevron line (U+E0B1) cut
+# into it so color sits between the thin lines, all following the curve
 stripes_for() {
-  local bg="$1" n="${STRIPES:-5}" i col g
+  local n="${STRIPES:-5}" i prev=bg1 col g0 g1
   local -a cols=(accent accent2 green red fg0)
-  g="$(printf '\356\202\261')"
+  g0="$(printf '\356\202\260')"
+  g1="$(printf '\356\202\261')"
   case "$n" in ''|*[!0-9]*) n=5 ;; esac
   (( n > 12 )) && n=12
   (( n < 1 )) && return 0
   for ((i = 0; i < n; i++)); do
     col="${cols[$((i % 5))]}"
-    printf '[%s](fg:%s bg:%s)' "$g" "$bg" "$col"
+    printf '[%s](fg:%s bg:%s)[%s](fg:bg1 bg:%s)' "$g0" "$prev" "$col" "$g1" "$col"
+    prev="$col"
   done
+  printf '[%s](fg:%s bg:bg1)' "$g0" "$prev"
 }
 
 gen_config() {

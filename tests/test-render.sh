@@ -36,7 +36,7 @@ a="$(printf '%s' "$out" | { grep -oF "$ARROW" || true; } | wc -l | tr -d ' ')"
 check "one left cap" "$([ "$l" -eq 1 ] && echo yes || echo no)"
 check "one right cap" "$([ "$r" -eq 1 ] && echo yes || echo no)"
 check "left end is fg-only geometry (no pasted arc)" "$(printf '%s' "$out" | grep -q '48;2;214;93;14;38;2;0;0;0' && echo no || echo yes)"
-check "two chevrons at home" "$([ "$a" -eq 2 ] && echo yes || echo no)"
+check "two pill chevrons + six stripe chevrons at home" "$([ "$a" -eq 8 ] && echo yes || echo no)"
 check "no decorative blue band" "$(printf '%s' "$out" | grep -q '69;133;136' && echo no || echo yes)"
 check "no decorative aqua band" "$(printf '%s' "$out" | grep -q '104;157;106' && echo no || echo yes)"
 
@@ -47,7 +47,7 @@ if (cd "$SB/repo" && git init -q && git symbolic-ref HEAD refs/heads/main &&
   check "repo render clean" "$([ -z "$err" ] && echo yes || echo no)"
   check "git branch shown" "$(printf '%s' "$out" | grep -q 'main' && echo yes || echo no)"
   a="$(printf '%s' "$out" | { grep -oF "$ARROW" || true; } | wc -l | tr -d ' ')"
-  check "two chevrons in repo" "$([ "$a" -eq 2 ] && echo yes || echo no)"
+  check "two pill chevrons + six stripe chevrons in repo" "$([ "$a" -eq 8 ] && echo yes || echo no)"
 else
   ok "repo render skipped (git unavailable)"
 fi

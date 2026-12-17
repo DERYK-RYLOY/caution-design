@@ -23,8 +23,9 @@ and a one-shot installer. Built for a 59-column phone screen.
 - dark pill = clock and command duration; **clock is off by default** and
   toggled with `caution clock on`; duration appears when a command takes
   1.5s or longer; at the very end of the bar, right before the final curve,
-  thin chevron lines (pill color) are cut across theme-colored gaps (5 by
-  default, `caution stripes`)
+  a chevron ribbon of thin pill-colored lines with theme colors between them
+  follows the same stepped chevron geometry as the pill transitions (5 bands
+  by default, `caution stripes`)
 - `add_newline = false`; prompt is one line plus the green/red `➜` line
 - no decorative gradient bands, no terminal/folder/git/lang/clock icons
 
@@ -44,7 +45,7 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 | clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
 | directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
 | duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
-| stripes | `5` | `caution stripes [on\|off\|0-12]` | thin chevron lines (U+E0B1) only at the very end of the bar before the final curve; each line is the pill color and the space between lines carries a theme color (accent, accent2, green, red, fg0) |
+| stripes | `5` | `caution stripes [on\|off\|0-12]` | end-of-bar chevron ribbon: each band is a filled stepped chevron (U+E0B0) that cycles a theme color (`accent`, `accent2`, `green`, `red`, `fg0`) with one thin pill-colored chevron line (U+E0B1) cut into it, returning to the pill before the final curve |
 
 ### Themes (30)
 
@@ -149,7 +150,7 @@ caution styles         # list 30 styles, mark current
 caution style 14       # switch style by id or name
 caution clock on       # show the clock; off hides it (default off)
 caution duration off   # hide slow-command duration
-caution stripes 5      # thin pill-colored chevrons with theme colors between, at the bar's end
+caution stripes 5      # end-of-bar chevron ribbon: theme colors between thin pill-colored lines
 caution dir smart      # name | smart | full
 caution settings       # print current settings
 caution version

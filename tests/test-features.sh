@@ -43,7 +43,7 @@ run duration on >/dev/null 2>&1
 THIN="$(printf '\356\202\261')"
 count_thin() { { grep -oF "$THIN" "$SB/home/active/starship.toml" || true; } | wc -l | tr -d ' '; }
 check "default 5 stripes at the end only" "$([ "$(count_thin)" -eq 5 ] && echo yes || echo no)"
-check "lines are pill color, theme colors between" "$(grep -qF "](fg:bg1 bg:accent)" "$SB/home/active/starship.toml" && grep -qF "](fg:bg1 bg:accent2)" "$SB/home/active/starship.toml" && echo yes || echo no)"
+check "lines are pill color, theme colors between" "$(grep -qF "](fg:bg1 bg:accent)" "$SB/home/active/starship.toml" && grep -qF "](fg:bg1 bg:green)" "$SB/home/active/starship.toml" && echo yes || echo no)"
 run stripes off >/dev/null 2>&1
 check "stripes off removes them" "$([ "$(count_thin)" -eq 0 ] && echo yes || echo no)"
 run stripes 3 >/dev/null 2>&1
