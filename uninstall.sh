@@ -11,7 +11,10 @@ FONT_SHA="F2A5EA6CFAB397445FFAB00C0370927B66D61E560A05DB5DB271B42006381C1A"
 for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;; --restore) RESTORE=1 ;; --keep-payload) KEEP=1 ;; --force) FORCE=1 ;;
-    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)
+      printf '%s\n' 'caution design :: clean uninstall + restore' \
+        'usage: bash uninstall.sh [--restore] [--keep-payload] [--dry-run] [--force] [-h]'
+      exit 0 ;;
     *) printf 'unknown flag: %s\n' "$a" >&2; exit 2 ;;
   esac
 done

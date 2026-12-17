@@ -6,7 +6,6 @@ format = "[](fg:accent)$username[](fg:accent bg:accent2)$directory( [](
 
 [palettes.caution]
 fg0 = "#fbf1c7"
-bg0 = "#000000"
 bg1 = "#3c3836"
 bg3 = "#665c54"
 blue = "#458588"
@@ -14,7 +13,6 @@ aqua = "#689d6a"
 git = "#689d6a"
 green = "#98971a"
 accent = "#d65d0e"
-purple = "#b16286"
 red = "#cc241d"
 accent2 = "#d79921"
 

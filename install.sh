@@ -16,7 +16,10 @@ for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;; --force) FORCE=1 ;; --skip-update) OPT_UPDATE=0 ;;
     --no-font) OPT_FONT=0 ;; --no-plugins) OPT_PLUGINS=0 ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)
+      printf '%s\n' 'caution design :: Termux installer' \
+        'usage: bash install.sh [--skip-update] [--no-font] [--no-plugins] [--dry-run] [--force] [-h]'
+      exit 0 ;;
     *) printf 'unknown flag: %s\n' "$a" >&2; exit 2 ;;
   esac
 done

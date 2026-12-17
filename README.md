@@ -13,9 +13,10 @@ time pill, with a green two-line arrow. Built for a 59-column phone screen.
 ➜
 ```
 
-- rounded ends are real geometry: the cap cell carries the segment background
-  and a black foreground half-circle masks the corner, so the rectangle itself
-  curves — no semicircle pasted onto a square block. left U+E0B6, right U+E0B4
+- rounded ends are real geometry: the cap cell carries only the segment color
+  as its foreground and no background, so the half-circle glyph itself becomes
+  the rectangle's curved end against the terminal background — nothing pasted
+  onto a square block. left U+E0B6 in orange, right U+E0B4 in dark
 - orange user pill (`u0_a199` on Termux), terminal glyph
 - yellow directory pill with folder glyph, one-level truncation (`…/`)
 - optional git band (aqua) and language band (blue), hidden when empty

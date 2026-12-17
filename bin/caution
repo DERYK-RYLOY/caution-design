@@ -65,7 +65,7 @@ cmd_apply() {
 cmd_status() {
   printf 'home       : %s\n' "$CAUTION_HOME"
   printf 'config     : %s\n' "$CONFIG"
-  printf 'active     : %s\n' "$([ -r "$ACTIVE/starship.toml" ] && printf built || printf missing)"
+  printf 'active     : %s\n' "$([ -r "$ACTIVE" ] && printf built || printf missing)"
   local n=0 f
   for f in "$CACHE"/*.zsh; do [ -f "$f" ] && n=$((n + 1)); done
   printf 'cache      : %s\n' "$n"
@@ -87,8 +87,8 @@ cmd_doctor() {
   for t in starship zoxide fzf; do
     if command -v "$t" >/dev/null 2>&1 && [[ -s "$CACHE/$t.zsh" ]]; then ok "cache: $t"; else bad "cache: $t"; fail=1; fi
   done
-  if [[ -r "$ACTIVE/starship.toml" ]]; then
-    if STARSHIP_SHELL=zsh STARSHIP_CONFIG="$ACTIVE/starship.toml" starship prompt --path "$HOME" --status 0 >/dev/null 2>&1; then
+  if [[ -r "$ACTIVE" ]]; then
+    if STARSHIP_SHELL=zsh STARSHIP_CONFIG="$ACTIVE" starship prompt --path "$HOME" --status 0 >/dev/null 2>&1; then
       ok "starship render"
     else bad "starship render"; fail=1; fi
   else bad "active config"; fail=1; fi
@@ -101,7 +101,7 @@ case "${1:-help}" in
   doctor) cmd_doctor ;;
   version|-V|--version) printf '%s\n' "$(tr -d '[:space:]' < "$CAUTION_HOME/VERSION" 2>/dev/null || printf dev)" ;;
   help|-h|--help)
-    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    printf '%s\n' 'caution design :: control CLI'
     printf 'usage: caution [apply|status|doctor|version|help]\n' ;;
   *) bad "unknown command: $1"; exit 1 ;;
 esac
