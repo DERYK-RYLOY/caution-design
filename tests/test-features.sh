@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# features: themes, 30 styles, clock toggle (off by default), dir modes, duration
+# features: 45 themes, 30 styles, clock toggle (off by default), dir modes, duration, theme recolour
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STARSHIP_BIN="${STARSHIP:-}"
@@ -51,7 +51,7 @@ check "stripes 3 gives 3 bands + return" "$([ "$(count_chev)" -eq 6 ] && echo ye
 run stripes on >/dev/null 2>&1
 check "stripes on restores 5 bands" "$([ "$(count_chev)" -eq 8 ] && echo yes || echo no)"
 
-check "30 themes listed" "$([ "$(run themes | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"
+check "45 themes listed" "$([ "$(run themes | tail -n +2 | wc -l | tr -d ' ')" -eq 45 ] && echo yes || echo no)"
 check "30 styles listed" "$([ "$(run styles | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"
 
 themes_ok=yes
@@ -61,6 +61,46 @@ while IFS='|' read -r tid _rest; do
   grep -q "^# theme=$tid " "$SB/home/active/starship.toml" || { themes_ok=no; break; }
 done < "$SB/home/config/themes.conf"
 check "every theme applies" "$themes_ok"
+
+new_themes() { tail -n 15 "$SB/home/config/themes.conf"; }
+recolor_ok=yes
+while IFS='|' read -r tid _title accent accent2 bg1 fg0 green red; do
+  [ -n "$tid" ] || continue
+  run theme "$tid" >/dev/null 2>&1 || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution accent)" = "accent = \"$accent\"" ] || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution accent2)" = "accent2 = \"$accent2\"" ] || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution bg1)" = "bg1 = \"$bg1\"" ] || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution fg0)" = "fg0 = \"$fg0\"" ] || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution green)" = "green = \"$green\"" ] || { recolor_ok=no; break; }
+  [ "$(active_field palettes.caution red)" = "red = \"$red\"" ] || { recolor_ok=no; break; }
+done < <(new_themes)
+check "15 new themes rewrite full palette" "$recolor_ok"
+
+run theme ember-pit >/dev/null 2>&1
+fmt_line="$(sed -n 's/^format = //p' "$SB/home/active/starship.toml")"
+check "bar format binds palette roles" "$(grep -qF 'fg:accent bg:accent2' <<< "$fmt_line" && grep -qF 'fg:accent2 bg:bg1' <<< "$fmt_line" && grep -qF 'fg:green bg:red' <<< "$fmt_line" && ! grep -qE '#[0-9a-fA-F]{6}' <<< "$fmt_line" && echo yes || echo no)"
+
+if [ -n "$STARSHIP_BIN" ]; then
+  render_active() { (cd "$SB/home" && STARSHIP_SHELL=zsh STARSHIP_CONFIG="$SB/home/active/starship.toml" "$STARSHIP_BIN" prompt --path "$SB/home" --status 0 2>/dev/null); }
+  rgb_bg() { local h="${1#\#}"; printf '48;2;%d;%d;%d' "$((16#${h:0:2}))" "$((16#${h:2:2}))" "$((16#${h:4:2}))"; }
+  run theme gruvbox >/dev/null 2>&1
+  base_render="$(render_active)"
+  check "gruvbox render carries theme accent and red stripe" "$(grep -qF '48;2;214;93;14' <<< "$base_render" && grep -qF '48;2;204;36;29' <<< "$base_render" && echo yes || echo no)"
+  render_ok=yes; distinct_ok=yes
+  while IFS='|' read -r tid _title accent accent2 bg1 fg0 green red; do
+    [ -n "$tid" ] || continue
+    run theme "$tid" >/dev/null 2>&1 || { render_ok=no; break; }
+    out="$(render_active)"
+    for h in "$accent" "$accent2" "$green" "$red" "$fg0" "$bg1"; do
+      grep -qF "$(rgb_bg "$h")" <<< "$out" || { render_ok=no; break 2; }
+    done
+    [ "$out" != "$base_render" ] || distinct_ok=no
+  done < <(new_themes)
+  check "new themes paint every bar + stripe color" "$render_ok"
+  check "each theme switch changes rendered prompt" "$distinct_ok"
+  run theme gruvbox >/dev/null 2>&1
+  check "theme switch back restores gruvbox render" "$([ "$(render_active)" = "$base_render" ] && echo yes || echo no)"
+fi
 
 run theme dracula >/dev/null 2>&1
 check "dracula accent" "$(grep -q 'accent = "#ff79c6"' "$SB/home/active/starship.toml" && echo yes || echo no)"

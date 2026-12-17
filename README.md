@@ -1,7 +1,7 @@
 # caution design
 
 A starship prompt for Termux with real rounded ribbon caps, no icons, and a
-configurable look: 30 prompt styles, 30 color themes, clock off by default,
+configurable look: 30 prompt styles, 45 color themes, clock off by default,
 and a one-shot installer. Built for a 59-column phone screen.
 
 **Version:** 1.0.0 · **License:** MIT (code), SIL OFL 1.1 (bundled font)
@@ -41,14 +41,14 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 
 | Setting | Default | Command | Values |
 | --- | --- | --- | --- |
-| theme | `gruvbox` | `caution theme <name>` | 30 themes, `caution themes` |
+| theme | `gruvbox` | `caution theme <name>` | 45 themes, `caution themes` |
 | style | `1` | `caution style <id\|name>` | 30 styles, `caution styles` |
 | clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
 | directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
 | duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
 | stripes | `5` | `caution stripes [on\|off\|0-12]` | end-of-bar chevron ribbon: one filled chevron step (U+E0B0) per band, chained so each band carries a single theme color (`accent`, `accent2`, `green`, `red`, `fg0`) along the pill contour, then one final step back to the pill before the rounded cap |
 
-### Themes (30)
+### Themes (45)
 
 `gruvbox`, `gruvbox-light`, `dracula`, `nord`, `catppuccin-mocha`,
 `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`,
@@ -56,6 +56,20 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 `solarized-dark`, `solarized-light`, `one-dark`, `monokai`, `everforest`,
 `kanagawa`, `ayu-dark`, `ayu-mirage`, `synthwave`, `cyberpunk`, `matrix`,
 `ocean`, `forest`, `sunset`, `candy`, `mono`, `amber`, `vapor`.
+
+Fifteen more come from colour studies of reference palettes (sunset harbor,
+ember pit, crimson dusk, lilac tide, lagoon, malachite, lumen veil, forest
+glow) and seven well-known editor palettes:
+
+`harbor-dusk`, `ember-pit`, `crimson-dusk`, `lilac-tide`, `lagoon`,
+`malachite`, `lumen-veil`, `forest-glow`, `palenight`, `night-owl`,
+`horizon`, `oceanic-next`, `github-dark`, `papercolor-light`, `zenburn`.
+
+Switching theme rewrites the whole bar from the palette block: user pill
+(`accent`), directory/git pill (`accent2`), dark pill (`bg1`), pill text
+(`fg0`), success/error arrows (`green`, `red`), and every end-of-bar stripe
+band (`accent`, `accent2`, `green`, `red`, `fg0`). Pill accents and stripe
+bands are tuned per theme for legible pill text and distinct adjacent bands.
 
 Theme definitions live in `config/themes.conf`: `id|title|accent|accent2|bg1|fg0|green|red`.
 Add a line to add a theme; it shows up in `caution themes` immediately.
@@ -145,7 +159,7 @@ are cached and re-sourced from `$HOME/.config/caution/cache`.
 caution apply          # rebuild active config + init cache
 caution status         # home, config, active state, theme, style, toggles, cache count
 caution doctor         # health checks
-caution themes         # list 30 themes, mark current
+caution themes         # list 45 themes, mark current
 caution theme dracula  # switch theme
 caution styles         # list 30 styles, mark current
 caution style 14       # switch style by id or name
@@ -190,6 +204,9 @@ The render suite checks cap/chevron counts, palette bands, two-line output,
 git branch, and status 127 with the real starship binary. The CLI suite
 checks config generation, cache seeding, `RPROMPT` removal, static
 continuation, shell syntax, version, and symlink-resolved home. The features
-suite checks all 30 themes, all 30 styles rendering clean, clock off by
+suite checks all 45 themes, all 30 styles rendering clean, clock off by
 default and on when toggled, directory modes, duration toggle, and the
-end-of-bar theme-colored stripes (band count, colors, on/off).
+end-of-bar theme-colored stripes (band count, colors, on/off). It also
+switches through the 15 new themes and checks that every palette role is
+rewritten and the live rendered prompt changes accent, pill, and stripe
+colors, then restores gruvbox unchanged.
