@@ -515,8 +515,834 @@ cmd_stripes() {
   fi
 }
 
+# ---------------------------------------------------------------- studio
+# Interactive control surface. Every action funnels through the same
+# commands the CLI exposes, so the studio and the scriptable interface
+# can never disagree about what a setting means.
+
+STUDIO_ROWS=24
+STUDIO_COLS=80
+STUDIO_FRAME=()
+STUDIO_ITEMS=(theme style icon clock duration dir stripes preview apply doctor quit)
+STUDIO_MODE=home
+STUDIO_CURSOR=0
+STUDIO_RUN=1
+STUDIO_ACTIVE=0
+STUDIO_STTY=""
+STUDIO_STTY_KEY=""
+STUDIO_TRUE_ROWS=0
+STUDIO_TRUE_COLS=0
+STUDIO_TOAST=""
+STUDIO_KEY=""
+STUDIO_SYNC_KEY=""
+STUDIO_PREVIEW_KEY=""
+STUDIO_PREVIEW=""
+STUDIO_BANNER_FILE=""
+STUDIO_BANNER=()
+STUDIO_BANNER_W=0
+STUDIO_PICK_KIND=""
+STUDIO_PICK_IDX=0
+STUDIO_PICK_IDS=()
+STUDIO_PICK_NAMES=()
+STUDIO_PICK_DESC=()
+STUDIO_PICK_SW=()
+
+studio_lift() {
+  local h="${1#\#}" r g b i
+  r=$((16#${h:0:2})); g=$((16#${h:2:2})); b=$((16#${h:4:2}))
+  for ((i = 0; i < 12; i++)); do
+    (( (299 * r + 587 * g + 114 * b) / 1000 >= 118 )) && break
+    r=$(( r + (255 - r) / 4 ))
+    g=$(( g + (255 - g) / 4 ))
+    b=$(( b + (255 - b) / 4 ))
+  done
+  printf '#%02x%02x%02x' "$r" "$g" "$b"
+}
+
+studio_fg_esc() {
+  local h="${1#\#}"
+  printf '\033[38;2;%d;%d;%dm' "$((16#${h:0:2}))" "$((16#${h:2:2}))" "$((16#${h:4:2}))"
+}
+
+studio_bg_esc() {
+  local h="${1#\#}"
+  printf '\033[48;2;%d;%d;%dm' "$((16#${h:0:2}))" "$((16#${h:2:2}))" "$((16#${h:4:2}))"
+}
+
+studio_palette() {
+  local row _tt accent accent2 bg1 fg0 green red
+  row="$(theme_lookup "$THEME" 2>/dev/null)" || row=""
+  if [ -z "$row" ]; then
+    accent=#d65d0e; accent2=#d79921; bg1=#3c3836; fg0=#fbf1c7
+    green=#98971a; red=#cc241d
+  else
+    IFS='|' read -r _ _tt accent accent2 bg1 fg0 green red <<< "$row"
+  fi
+  S_RST=$'\033[0m'
+  S_BOLD=$'\033[1m'
+  S_ACC="$(studio_fg_esc "$(studio_lift "$accent")")"
+  S_ACC2="$(studio_fg_esc "$(studio_lift "$accent2")")"
+  S_GRN="$(studio_fg_esc "$(studio_lift "$green")")"
+  S_RED="$(studio_fg_esc "$(studio_lift "$red")")"
+  S_TXT="$(studio_fg_esc "$fg0")"
+  S_DIM=$'\033[38;2;138;138;138m'
+  S_SOFT=$'\033[38;2;92;92;92m'
+  S_SEL="$(studio_bg_esc "$bg1")$(studio_fg_esc "$fg0")"
+  S_PILL="$(studio_bg_esc "$accent")$(studio_fg_esc "$fg0")"
+  S_PILL2="$(studio_bg_esc "$accent2")$(studio_fg_esc "$fg0")"
+}
+
+studio_labels() {
+  local row
+  if row="$(theme_lookup "$THEME" 2>/dev/null)"; then
+    IFS='|' read -r _ V_THEME _ <<< "$row"
+  else
+    V_THEME="$THEME"
+  fi
+  if row="$(style_lookup "$STYLE" 2>/dev/null)"; then
+    IFS='|' read -r _ V_STYLE _ <<< "$row"
+  else
+    V_STYLE="$STYLE"
+  fi
+  case "$ICON" in
+    off|none|'') V_ICON="No icon" ;;
+    *)
+      if row="$(icon_lookup "$ICON" 2>/dev/null)"; then
+        IFS='|' read -r _ V_ICON _ <<< "$row"
+      else
+        V_ICON="$ICON"
+      fi
+      ;;
+  esac
+}
+
+studio_sync() {
+  local key="$THEME|$STYLE|$ICON|$CLOCK|$DIR_MODE|$DURATION|$STRIPES"
+  [ "$key" = "$STUDIO_SYNC_KEY" ] && return 0
+  studio_palette
+  studio_labels
+  STUDIO_SYNC_KEY="$key"
+}
+
+studio_probe_size() {
+  local reply="" ch i r c
+  # Ask the emulator for its real cursor grid; stty can disagree with the
+  # font scale on Android terminals.
+  printf '\033[9999;9999H\033[6n'
+  for ((i = 0; i < 24; i++)); do
+    IFS= read -rsn1 -t 0.2 ch || break
+    reply+="$ch"
+    [ "$ch" = R ] && break
+  done
+  case "$reply" in
+    *'['*';'*R)
+      reply="${reply#*[}"
+      reply="${reply%R}"
+      r="${reply%%;*}"
+      c="${reply##*;}"
+      case "$r" in ''|*[!0-9]*) return 0 ;; esac
+      case "$c" in ''|*[!0-9]*) return 0 ;; esac
+      if (( r > 1 && c > 1 )); then
+        STUDIO_TRUE_ROWS=$r
+        STUDIO_TRUE_COLS=$c
+      fi
+      ;;
+  esac
+}
+
+studio_size() {
+  local sz="" r=24 c=80 key
+  sz="$(stty size 2>/dev/null || true)"
+  case "$sz" in
+    [0-9]*' '[0-9]*) r="${sz%% *}"; c="${sz##* }" ;;
+  esac
+  (( r < 1 || r > 300 )) && r=24
+  (( c < 1 || c > 500 )) && c=80
+  key="$r $c"
+  if [ "$key" != "$STUDIO_STTY_KEY" ]; then
+    STUDIO_STTY_KEY="$key"
+    STUDIO_TRUE_ROWS=0
+    STUDIO_TRUE_COLS=0
+    studio_probe_size
+  fi
+  if (( STUDIO_TRUE_ROWS > 0 && STUDIO_TRUE_COLS > 0 )); then
+    STUDIO_ROWS=$STUDIO_TRUE_ROWS
+    STUDIO_COLS=$STUDIO_TRUE_COLS
+  else
+    STUDIO_ROWS=$r
+    STUDIO_COLS=$c
+  fi
+}
+
+studio_banner() {
+  local want="" bw=0
+  if (( STUDIO_COLS >= 70 )); then
+    want="$CONFIG_DIR/banner-lg.ans"; bw=64
+  elif (( STUDIO_COLS >= 58 )); then
+    want="$CONFIG_DIR/banner.ans"; bw=56
+  elif (( STUDIO_COLS >= 48 )); then
+    want="$CONFIG_DIR/banner-sm.ans"; bw=46
+  elif (( STUDIO_COLS >= 36 )); then
+    want="$CONFIG_DIR/banner-xs.ans"; bw=34
+  fi
+  if [ -z "$want" ] || [ ! -r "$want" ]; then
+    STUDIO_BANNER=(); STUDIO_BANNER_W=0
+    return 1
+  fi
+  if [ "$want" != "$STUDIO_BANNER_FILE" ]; then
+    STUDIO_BANNER=()
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+      STUDIO_BANNER+=("$line")
+    done < "$want"
+    STUDIO_BANNER_FILE="$want"
+  fi
+  STUDIO_BANNER_W=$bw
+  return 0
+}
+
+frame_put() { STUDIO_FRAME+=("$1"); }
+frame_blank() { STUDIO_FRAME+=(""); }
+
+frame_flush() {
+  local i n=${#STUDIO_FRAME[@]} out=$'\033[H'
+  (( n > STUDIO_ROWS )) && n=$STUDIO_ROWS
+  for ((i = 0; i < n; i++)); do
+    out+="${STUDIO_FRAME[i]}"$'\033[K'
+    (( i + 1 < n )) && out+=$'\r\n'
+  done
+  out+=$'\033[J'
+  printf '%s' "$out"
+  STUDIO_FRAME=()
+}
+
+studio_preview() {
+  local t=$1 s=$2 i=$3 key="$1|$2|$3|$CLOCK|$DIR_MODE|$DURATION|$STRIPES"
+  if [ "$key" = "$STUDIO_PREVIEW_KEY" ]; then
+    printf '%s' "$STUDIO_PREVIEW"
+    return 0
+  fi
+  local tmp="$CAUTION_HOME/.studio.$$" out=""
+  if ( THEME="$t"; STYLE="$s"; ICON="$i"; gen_config > "$tmp" ) 2>/dev/null; then
+    if command -v starship >/dev/null 2>&1; then
+      out="$(cd "$HOME" && env -u STARSHIP_SHELL STARSHIP_CONFIG="$tmp" starship prompt \
+        --status 0 2>/dev/null | head -n 1 | tr -d '\r')"
+    fi
+  fi
+  rm -f "$tmp"
+  STUDIO_PREVIEW_KEY="$key"
+  STUDIO_PREVIEW="$out"
+  printf '%s' "$out"
+}
+studio_value() {
+  case "$1" in
+    theme) printf '%s' "$V_THEME" ;;
+    style) printf '%s' "$V_STYLE" ;;
+    icon) printf '%s' "$V_ICON" ;;
+    clock) printf '%s' "$CLOCK" ;;
+    duration) printf '%s' "$DURATION" ;;
+    dir) printf '%s' "$DIR_MODE" ;;
+    stripes) printf '%s' "$STRIPES" ;;
+    preview) printf 'render prompt' ;;
+    apply) printf 'write config' ;;
+    doctor) printf 'health check' ;;
+    quit) printf 'leave studio' ;;
+  esac
+}
+
+studio_item_line() {
+  local item=$1 cw=$2 sel=$3 mpad=$4
+  local label="$item" value hint="" lw=9 hw=5 vw v lpad vpad hpad
+  value="$(studio_value "$item")"
+  case "$item" in
+    theme|style|icon|clock|duration|dir|stripes) hint='‹ ›' ;;
+    preview) hint='run' ;;
+    apply) hint='write' ;;
+    doctor) hint='check' ;;
+    quit) hint='q' ;;
+  esac
+  vw=$(( cw - 2 - 2 - lw - 1 - hw ))
+  (( vw < 4 )) && vw=4
+  v="$value"
+  (( ${#v} > vw - 1 )) && v="${v:0:vw-1}…"
+  printf -v lpad '%-*s' "$lw" "$label"
+  printf -v vpad '%-*s' "$vw" "$v"
+  printf -v hpad '%*s' "$hw" "$hint"
+  if (( sel )); then
+    frame_put "$mpad$S_SEL  ▌ $lpad $vpad$hpad$S_RST"
+  else
+    frame_put "$mpad    $S_DIM$lpad$S_RST $S_TXT$vpad$S_DIM$hpad$S_RST"
+  fi
+}
+
+studio_footer() {
+  local cw=$1 mpad=$2 text ver pad v=dev
+  IFS= read -r v < "$CAUTION_HOME/VERSION" 2>/dev/null || true
+  v="${v//[[:space:]]/}"
+  ver="v${v:-dev}"
+  if [ -n "$STUDIO_TOAST" ]; then
+    frame_put "$mpad  $S_ACC$STUDIO_TOAST$S_RST"
+    STUDIO_TOAST=""
+    return 0
+  fi
+  if (( cw >= 58 )); then
+    text='↑↓ move   ←→ change   enter open   q quit'
+  else
+    text='↑↓  ←→  enter  q'
+  fi
+  if (( cw - ${#text} - ${#ver} - 2 >= 2 )); then
+    printf -v pad '%*s' "$(( cw - ${#text} - ${#ver} - 2 ))" ''
+    frame_put "$mpad  $S_DIM$text$pad$ver$S_RST"
+  else
+    frame_put "$mpad  $S_DIM$text$S_RST"
+  fi
+}
+
+studio_margins() {
+  local cols=$STUDIO_COLS
+  # Two columns of air: Android terminals often clip the last grid cell.
+  (( cols > 20 )) && cols=$(( cols - 2 ))
+  S_CW=$cols
+  (( S_CW > 78 )) && S_CW=78
+  S_MARGIN=$(( (STUDIO_COLS - S_CW) / 2 ))
+  S_MPAD=""
+  (( S_MARGIN > 0 )) && printf -v S_MPAD '%*s' "$S_MARGIN" ''
+}
+
+studio_vlen() {
+  local s="$1" re=$'\033''\[[0-9;]*m'
+  while [[ "$s" =~ $re ]]; do
+    s="${s/"${BASH_REMATCH[0]}"/}"
+  done
+  printf '%s' "${#s}"
+}
+
+studio_preview_line() {
+  local pv pn
+  pv="$(studio_preview "$THEME" "$STYLE" "$ICON")"
+  pn=0
+  [ -n "$pv" ] && pn="$(studio_vlen "$pv")"
+  if (( pn > 0 && pn <= S_CW - 11 )); then
+    frame_put "$S_MPAD  $S_DIM preview$S_RST  $pv"
+  else
+    frame_put "$S_MPAD  $S_DIM preview$S_RST  $S_TXT$V_THEME$S_DIM · $V_STYLE · $V_ICON$S_RST"
+  fi
+}
+
+studio_render_home() {
+  studio_margins
+  local cols=$STUDIO_COLS rows=$STUDIO_ROWS cw=$S_CW mpad=$S_MPAD
+  local n=${#STUDIO_ITEMS[@]} banner_h=0 base spare show_banner=0 show_preview=0
+  STUDIO_FRAME=()
+  if studio_banner; then banner_h=${#STUDIO_BANNER[@]}; fi
+  base=$(( n + 3 + 4 ))
+  if (( rows < base )); then
+    if (( rows >= 7 && cols >= 56 )); then
+      studio_render_wide
+    else
+      studio_render_tiny
+    fi
+    return 0
+  fi
+  spare=$(( rows - base ))
+  if (( banner_h > 0 && spare >= banner_h + 1 )); then
+    show_banner=1
+    spare=$(( spare - banner_h - 1 ))
+  fi
+  if (( spare >= 1 )); then
+    show_preview=1
+    spare=$(( spare - 1 ))
+  fi
+  if (( spare >= 1 )); then
+    frame_blank
+    spare=$(( spare - 1 ))
+  fi
+  if (( show_banner )); then
+    local pad=$(( (cols - STUDIO_BANNER_W) / 2 )) bp="" line
+    (( pad < 0 )) && pad=0
+    (( pad > 0 )) && printf -v bp '%*s' "$pad" ''
+    for line in "${STUDIO_BANNER[@]}"; do
+      frame_put "$bp$line"
+    done
+    frame_blank
+  fi
+  frame_put "$mpad$S_ACC$S_BOLD▐$S_RST $S_TXT$S_BOLD caution$S_RST $S_DIM· design studio$S_RST"
+  frame_blank
+  local i item
+  for i in "${!STUDIO_ITEMS[@]}"; do
+    item=${STUDIO_ITEMS[i]}
+    case "$item" in
+      theme) frame_put "$mpad$S_ACC$S_BOLD  LOOK$S_RST" ;;
+      clock) frame_put "$mpad$S_ACC$S_BOLD  BAR$S_RST" ;;
+      preview) frame_put "$mpad$S_ACC$S_BOLD  SYSTEM$S_RST" ;;
+    esac
+    studio_item_line "$item" "$cw" "$(( i == STUDIO_CURSOR ? 1 : 0 ))" "$mpad"
+  done
+  frame_blank
+  (( show_preview )) && studio_preview_line
+  studio_footer "$cw" "$mpad"
+}
+
+studio_cell() {
+  local idx=$1 w=$2 item="${STUDIO_ITEMS[$1]}" sel=0
+  local value hint="" lw=8 vw v lpad vpad
+  (( idx == STUDIO_CURSOR )) && sel=1
+  value="$(studio_value "$item")"
+  case "$item" in
+    theme|style|icon|clock|duration|dir|stripes) hint='‹›' ;;
+  esac
+  vw=$(( w - 2 - 2 - lw - 1 - ${#hint} ))
+  (( vw < 3 )) && vw=3
+  v="$value"
+  (( ${#v} > vw )) && v="${v:0:vw-1}…"
+  printf -v lpad '%-*s' "$lw" "$item"
+  printf -v vpad '%-*s' "$vw" "$v"
+  if (( sel )); then
+    printf '%s' "$S_SEL  ▌ $lpad $vpad$hint$S_RST"
+  else
+    printf '%s' "    $S_DIM$lpad$S_RST $S_TXT$vpad$S_DIM$hint$S_RST"
+  fi
+}
+
+studio_render_wide() {
+  studio_margins
+  local cw=$S_CW mpad=$S_MPAD half cell r li ri left right
+  local n=${#STUDIO_ITEMS[@]}
+  STUDIO_FRAME=()
+  frame_put "$mpad$S_ACC$S_BOLD▐$S_RST $S_TXT$S_BOLD caution$S_RST $S_DIM· design studio$S_RST"
+  half=$(( (n + 1) / 2 ))
+  cell=$(( (cw - 4) / 2 ))
+  for ((r = 0; r < half; r++)); do
+    li=$r
+    ri=$(( r + half ))
+    left="$(studio_cell "$li" "$cell")"
+    right=""
+    (( ri < n )) && right="$(studio_cell "$ri" "$cell")"
+    frame_put "$mpad$left  $right"
+  done
+  studio_preview_line
+  studio_footer "$cw" "$mpad"
+}
+
+studio_render_tiny() {
+  studio_margins
+  local rows=$STUDIO_ROWS cw=$S_CW mpad=$S_MPAD
+  local n=${#STUDIO_ITEMS[@]} list start i
+  STUDIO_FRAME=()
+  frame_put "$mpad$S_ACC$S_BOLD▐$S_RST $S_TXT$S_BOLD caution$S_RST"
+  list=$(( rows - 2 ))
+  (( list < 3 )) && list=3
+  start=0
+  if (( n > list )); then
+    start=$(( STUDIO_CURSOR - list / 2 ))
+    (( start < 0 )) && start=0
+    (( start > n - list )) && start=$(( n - list ))
+  fi
+  for ((i = start; i < start + list && i < n; i++)); do
+    studio_item_line "${STUDIO_ITEMS[i]}" "$cw" "$(( i == STUDIO_CURSOR ? 1 : 0 ))" "$mpad"
+  done
+  studio_footer "$cw" "$mpad"
+}
+studio_render_picker() {
+  studio_margins
+  local rows=$STUDIO_ROWS cw=$S_CW mpad=$S_MPAD
+  local kind=$STUDIO_PICK_KIND total=${#STUDIO_PICK_IDS[@]}
+  local title list start i name desc sw sel line pv pn cand_t cand_s cand_i
+  STUDIO_FRAME=()
+  case "$kind" in
+    theme) title=theme ;;
+    style) title=style ;;
+    icon) title=icon ;;
+    *) title=$kind ;;
+  esac
+  frame_put "$mpad$S_ACC$S_BOLD  $title$S_RST $S_DIM· $total options$S_RST"
+  frame_blank
+  list=$(( rows - 5 ))
+  (( list < 3 )) && list=3
+  start=0
+  if (( total > list )); then
+    start=$(( STUDIO_PICK_IDX - list / 2 ))
+    (( start < 0 )) && start=0
+    (( start > total - list )) && start=$(( total - list ))
+  fi
+  for ((i = start; i < start + list && i < total; i++)); do
+    name=${STUDIO_PICK_NAMES[i]}
+    desc=${STUDIO_PICK_DESC[i]}
+    sel=0
+    (( i == STUDIO_PICK_IDX )) && sel=1
+    case "$kind" in
+      theme)
+        sw=${STUDIO_PICK_SW[i]}
+        if (( sel )); then
+          printf -v line '%-*s' "$(( cw - 14 ))" "$name"
+          frame_put "$mpad$S_SEL  ▌ $line$sw$S_RST"
+        else
+          printf -v line '%-*s' "$(( cw - 14 ))" "$name"
+          frame_put "$mpad    $S_TXT$line$S_RST$sw$S_RST"
+        fi
+        ;;
+      style)
+        if (( sel )); then
+          printf -v line '%-*s' "$(( cw - 4 ))" "$name  $desc"
+          frame_put "$mpad$S_SEL  ▌ $line$S_RST"
+        else
+          frame_put "$mpad    $S_TXT$name$S_RST  $S_DIM$desc$S_RST"
+        fi
+        ;;
+      icon)
+        if (( sel )); then
+          frame_put "$mpad$S_SEL  ▌ $name$S_DIM  $desc$S_RST"
+        else
+          frame_put "$mpad$S_ACC  $name$S_RST  $S_DIM$desc$S_RST"
+        fi
+        ;;
+    esac
+  done
+  frame_blank
+  cand_t=$THEME; cand_s=$STYLE; cand_i=$ICON
+  case "$kind" in
+    theme) cand_t=${STUDIO_PICK_IDS[STUDIO_PICK_IDX]} ;;
+    style) cand_s=${STUDIO_PICK_IDS[STUDIO_PICK_IDX]} ;;
+    icon) cand_i=${STUDIO_PICK_IDS[STUDIO_PICK_IDX]} ;;
+  esac
+  pv="$(studio_preview "$cand_t" "$cand_s" "$cand_i")"
+  pn=0
+  [ -n "$pv" ] && pn="$(studio_vlen "$pv")"
+  if (( pn > 0 && pn <= cw - 11 )); then
+    frame_put "$mpad  $S_DIM preview$S_RST  $pv"
+  else
+    frame_put "$mpad  $S_DIM preview$S_RST  $S_TXT$V_THEME$S_DIM · $V_STYLE$S_RST"
+  fi
+  if [ -n "$STUDIO_TOAST" ]; then
+    frame_put "$mpad  $S_ACC$STUDIO_TOAST$S_RST"
+    STUDIO_TOAST=""
+  elif (( cw >= 58 )); then
+    frame_put "$mpad  $S_DIM↑↓ move   enter apply   esc back$S_RST"
+  else
+    frame_put "$mpad  $S_DIM↑↓  enter  esc$S_RST"
+  fi
+}
+
+studio_read_key() {
+  local k a b
+  STUDIO_KEY=""
+  IFS= read -rsn1 k || return 0
+  case "$k" in
+    $'\033')
+      IFS= read -rsn1 -t 0.02 a || { STUDIO_KEY=ESC; return 0; }
+      if [ "$a" = '[' ]; then
+        IFS= read -rsn1 -t 0.02 b || { STUDIO_KEY=ESC; return 0; }
+        case "$b" in
+          A) STUDIO_KEY=UP ;;
+          B) STUDIO_KEY=DOWN ;;
+          C) STUDIO_KEY=RIGHT ;;
+          D) STUDIO_KEY=LEFT ;;
+          H) STUDIO_KEY=HOME ;;
+          F) STUDIO_KEY=END ;;
+          5) IFS= read -rsn1 -t 0.02 _; STUDIO_KEY=PGUP ;;
+          6) IFS= read -rsn1 -t 0.02 _; STUDIO_KEY=PGDN ;;
+          *) STUDIO_KEY=ESC ;;
+        esac
+      else
+        STUDIO_KEY=ESC
+      fi
+      ;;
+    $'\r'|$'\n') STUDIO_KEY=ENTER ;;
+    $'\177'|$'\b') STUDIO_KEY=BACK ;;
+    ' ') STUDIO_KEY=SPACE ;;
+    *) STUDIO_KEY="$k" ;;
+  esac
+}
+
+studio_changed() {
+  load_settings
+  STUDIO_SYNC_KEY=""
+  STUDIO_PREVIEW_KEY=""
+  [ -n "${1:-}" ] && STUDIO_TOAST="$1"
+  return 0
+}
+
+studio_cycle() {
+  local step=$1 item="${STUDIO_ITEMS[$STUDIO_CURSOR]}" v=0
+  case "$item" in
+    theme) studio_step theme "$step" ;;
+    style) studio_step style "$step" ;;
+    icon) studio_step icon "$step" ;;
+    clock) cmd_clock toggle >/dev/null 2>&1 ;;
+    duration) cmd_duration toggle >/dev/null 2>&1 ;;
+    dir)
+      case "$DIR_MODE" in
+        name) v=smart ;;
+        smart) v=full ;;
+        *) v=name ;;
+      esac
+      cmd_dir "$v" >/dev/null 2>&1
+      ;;
+    stripes)
+      case "$STRIPES" in ''|*[!0-9]*) v=5 ;; *) v="$STRIPES" ;; esac
+      v=$(( (v + step + 13) % 13 ))
+      cmd_stripes "$v" >/dev/null 2>&1
+      ;;
+  esac
+  studio_changed ""
+}
+
+studio_step() {
+  local kind=$1 step=$2 cur idx=0 i id
+  local -a ids=()
+  case "$kind" in
+    theme)
+      cur=$THEME
+      while IFS='|' read -r id _; do ids+=("$id"); done < "$THEMES"
+      ;;
+    style)
+      cur=$STYLE
+      while IFS='|' read -r id _; do ids+=("$id"); done < "$STYLES"
+      ;;
+    icon)
+      cur=$ICON
+      while IFS='|' read -r id _; do
+        [ -n "$id" ] || continue
+        case "$id" in \#*) continue ;; esac
+        ids+=("$id")
+      done < "$ICONS"
+      ids+=("off")
+      ;;
+  esac
+  local total=${#ids[@]}
+  (( total < 1 )) && return 0
+  for i in "${!ids[@]}"; do
+    [ "${ids[i]}" = "$cur" ] && idx=$i
+  done
+  idx=$(( (idx + step + total) % total ))
+  case "$kind" in
+    theme) cmd_set_theme "${ids[idx]}" >/dev/null 2>&1 ;;
+    style) cmd_set_style "${ids[idx]}" >/dev/null 2>&1 ;;
+    icon) cmd_set_icon "${ids[idx]}" >/dev/null 2>&1 ;;
+  esac
+}
+
+studio_open_picker() {
+  local kind=$1
+  STUDIO_PICK_KIND=$kind
+  STUDIO_PICK_IDS=()
+  STUDIO_PICK_NAMES=()
+  STUDIO_PICK_DESC=()
+  STUDIO_PICK_SW=()
+  local id name a b c d e f g h seg sw cur i
+  case "$kind" in
+    theme)
+      while IFS='|' read -r id name a b c d e f; do
+        STUDIO_PICK_IDS+=("$id")
+        STUDIO_PICK_NAMES+=("$name")
+        STUDIO_PICK_DESC+=("")
+        sw=""
+        for h in "$a" "$b" "$c" "$d" "$e"; do
+          printf -v seg '\033[48;2;%d;%d;%dm  ' \
+            "$((16#${h:1:2}))" "$((16#${h:3:2}))" "$((16#${h:5:2}))"
+          sw+="$seg"
+        done
+        STUDIO_PICK_SW+=("$sw")
+      done < "$THEMES"
+      cur=$THEME
+      ;;
+    style)
+      while IFS='|' read -r id name a b c d e f g h; do
+        STUDIO_PICK_IDS+=("$id")
+        STUDIO_PICK_NAMES+=("$name")
+        STUDIO_PICK_DESC+=("$h")
+      done < "$STYLES"
+      cur=$STYLE
+      ;;
+    icon)
+      while IFS='|' read -r id name a b c; do
+        [ -n "$id" ] || continue
+        case "$id" in \#*) continue ;; esac
+        STUDIO_PICK_IDS+=("$id")
+        STUDIO_PICK_NAMES+=("$name")
+        STUDIO_PICK_DESC+=("$a  $c")
+      done < "$ICONS"
+      STUDIO_PICK_IDS+=("off")
+      STUDIO_PICK_NAMES+=("No icon")
+      STUDIO_PICK_DESC+=("-  disable user pill icon")
+      cur=$ICON
+      ;;
+  esac
+  STUDIO_PICK_IDX=0
+  for i in "${!STUDIO_PICK_IDS[@]}"; do
+    [ "${STUDIO_PICK_IDS[i]}" = "$cur" ] && STUDIO_PICK_IDX=$i
+  done
+  STUDIO_PREVIEW_KEY=""
+  STUDIO_MODE=picker
+}
+
+studio_picker_key() {
+  local total=${#STUDIO_PICK_IDS[@]} kind=$STUDIO_PICK_KIND id
+  case "$STUDIO_KEY" in
+    UP|k) STUDIO_PICK_IDX=$(( (STUDIO_PICK_IDX - 1 + total) % total )) ;;
+    DOWN|j) STUDIO_PICK_IDX=$(( (STUDIO_PICK_IDX + 1) % total )) ;;
+    HOME|g) STUDIO_PICK_IDX=0 ;;
+    END|G) STUDIO_PICK_IDX=$(( total - 1 )) ;;
+    PGUP)
+      STUDIO_PICK_IDX=$(( STUDIO_PICK_IDX - 10 ))
+      (( STUDIO_PICK_IDX < 0 )) && STUDIO_PICK_IDX=0
+      ;;
+    PGDN)
+      STUDIO_PICK_IDX=$(( STUDIO_PICK_IDX + 10 ))
+      (( STUDIO_PICK_IDX > total - 1 )) && STUDIO_PICK_IDX=$(( total - 1 ))
+      ;;
+    ENTER)
+      id=${STUDIO_PICK_IDS[STUDIO_PICK_IDX]}
+      case "$kind" in
+        theme) cmd_set_theme "$id" >/dev/null 2>&1 ;;
+        style) cmd_set_style "$id" >/dev/null 2>&1 ;;
+        icon) cmd_set_icon "$id" >/dev/null 2>&1 ;;
+      esac
+      load_settings
+      STUDIO_SYNC_KEY=""
+      STUDIO_PREVIEW_KEY=""
+      STUDIO_TOAST="applied · $id"
+      ;;
+    ESC|LEFT|h|q|BACK)
+      STUDIO_MODE=home
+      STUDIO_PREVIEW_KEY=""
+      ;;
+  esac
+}
+
+studio_activate() {
+  local item="${STUDIO_ITEMS[$STUDIO_CURSOR]}"
+  case "$item" in
+    theme) studio_open_picker theme ;;
+    style) studio_open_picker style ;;
+    icon) studio_open_picker icon ;;
+    clock)
+      cmd_clock toggle >/dev/null 2>&1
+      studio_changed "clock: $CLOCK"
+      ;;
+    duration)
+      cmd_duration toggle >/dev/null 2>&1
+      studio_changed "duration: $DURATION"
+      ;;
+    dir|stripes) studio_cycle 1 ;;
+    preview)
+      STUDIO_PREVIEW_KEY=""
+      STUDIO_TOAST="preview refreshed"
+      ;;
+    apply)
+      if cmd_apply >/dev/null 2>&1; then
+        STUDIO_TOAST="config written"
+      else
+        STUDIO_TOAST="apply failed"
+      fi
+      ;;
+    doctor)
+      if cmd_doctor >/dev/null 2>&1; then
+        STUDIO_TOAST="doctor: all checks pass"
+      else
+        STUDIO_TOAST="doctor: issues found"
+      fi
+      ;;
+    quit) STUDIO_RUN=0 ;;
+  esac
+}
+
+studio_home_key() {
+  local n=${#STUDIO_ITEMS[@]}
+  case "$STUDIO_KEY" in
+    UP|k) STUDIO_CURSOR=$(( (STUDIO_CURSOR - 1 + n) % n )) ;;
+    DOWN|j) STUDIO_CURSOR=$(( (STUDIO_CURSOR + 1) % n )) ;;
+    LEFT|h) studio_cycle -1 ;;
+    RIGHT|l) studio_cycle 1 ;;
+    ENTER|SPACE) studio_activate ;;
+    t) STUDIO_CURSOR=0; studio_open_picker theme ;;
+    s) STUDIO_CURSOR=1; studio_open_picker style ;;
+    i) STUDIO_CURSOR=2; studio_open_picker icon ;;
+    c) STUDIO_CURSOR=3; studio_activate ;;
+    u) STUDIO_CURSOR=4; studio_activate ;;
+    d) STUDIO_CURSOR=5; studio_activate ;;
+    r) STUDIO_CURSOR=6; studio_activate ;;
+    p) STUDIO_CURSOR=7; studio_activate ;;
+    a) STUDIO_CURSOR=8; studio_activate ;;
+    x) STUDIO_CURSOR=9; studio_activate ;;
+    q) STUDIO_RUN=0 ;;
+  esac
+}
+
+studio_restore() {
+  [ "$STUDIO_ACTIVE" = 1 ] || return 0
+  STUDIO_ACTIVE=0
+  trap - EXIT INT TERM HUP
+  if [ -n "$STUDIO_STTY" ]; then
+    stty "$STUDIO_STTY" 2>/dev/null || true
+  fi
+  printf '\033[?25h\033[?1049l'
+}
+
+cmd_studio() {
+  if [ ! -t 0 ] || [ ! -t 1 ]; then
+    cmd_home
+    return 0
+  fi
+  load_settings
+  STUDIO_STTY="$(stty -g 2>/dev/null || true)"
+  STUDIO_MODE=home
+  STUDIO_CURSOR=0
+  STUDIO_RUN=1
+  STUDIO_SYNC_KEY=""
+  STUDIO_PREVIEW_KEY=""
+  STUDIO_TOAST=""
+  STUDIO_ACTIVE=1
+  trap 'studio_restore' EXIT
+  trap 'STUDIO_RUN=0; studio_restore' INT TERM HUP
+  printf '\033[?1049h\033[?25l\033[2J'
+  stty -echo -icanon min 1 time 0 2>/dev/null || true
+  while [ "$STUDIO_RUN" = 1 ]; do
+    studio_size
+    studio_sync
+    if [ "$STUDIO_MODE" = picker ]; then
+      studio_render_picker
+    else
+      studio_render_home
+    fi
+    frame_flush
+    studio_read_key
+    [ -n "$STUDIO_KEY" ] || continue
+    if [ "$STUDIO_MODE" = picker ]; then
+      studio_picker_key
+    else
+      studio_home_key
+    fi
+  done
+  studio_restore
+}
+
+cmd_home() {
+  load_settings
+  local v=dev
+  IFS= read -r v < "$CAUTION_HOME/VERSION" 2>/dev/null || true
+  v="${v//[[:space:]]/}"
+  printf 'caution design %s\n' "${v:-dev}"
+  printf '  theme     %s\n' "$THEME"
+  printf '  style     %s\n' "$STYLE"
+  printf '  icon      %s\n' "$ICON"
+  printf '  clock     %s\n' "$CLOCK"
+  printf '  duration  %s\n' "$DURATION"
+  printf '  dir       %s\n' "$DIR_MODE"
+  printf '  stripes   %s\n' "$STRIPES"
+  if [ -r "$ACTIVE" ]; then printf '  active    built\n'; else printf '  active    missing\n'; fi
+  printf 'open the studio: caution\n'
+}
 # cmd_toggle writes its result into REPLY
-case "${1:-help}" in
+case "${1:-}" in
+  '')
+    if [ -t 0 ] && [ -t 1 ]; then
+      cmd_studio
+    else
+      cmd_home
+    fi
+    ;;
+  menu|studio|ui) cmd_studio ;;
   apply)    cmd_apply ;;
   status)   cmd_status ;;
   doctor)   cmd_doctor ;;
@@ -539,7 +1365,9 @@ case "${1:-help}" in
   help|-h|--help)
     printf '%s\n' \
       'caution design :: control CLI' \
-      'usage: caution <command> [arg]' \
+      'usage: caution [command] [arg]' \
+      '  (no command)             interactive studio in a terminal, home card otherwise' \
+      '  studio|menu|ui           open the interactive studio' \
       '  apply                    rebuild active config + tool caches' \
       '  status                   show home, active state, theme, style, toggles' \
       '  doctor                   health checks' \

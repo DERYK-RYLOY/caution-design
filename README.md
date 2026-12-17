@@ -194,6 +194,8 @@ are cached and re-sourced from `$HOME/.config/caution/cache`.
 ## CLI
 
 ```bash
+caution                # interactive studio in a terminal, home card in pipes
+caution studio         # same (aliases: menu, ui)
 caution apply          # rebuild active config + init cache
 caution status         # home, config, active state, theme, style, toggles, cache count
 caution doctor         # health checks
@@ -211,6 +213,28 @@ caution dir smart      # name | smart | full
 caution settings       # print current settings
 caution version
 ```
+
+## Interactive studio
+
+Bare `caution` opens a full-screen studio when stdin and stdout are a
+terminal; in scripts or pipes it prints the same state as a plain home card.
+
+- Top banner: truecolor half-block rendering of the wordmark, picked from
+  four sizes (34/46/56/64 columns) to match the terminal width.
+- Menu: `LOOK` (theme, style, icon), `BAR` (clock, duration, dir, stripes),
+  `SYSTEM` (preview, apply, doctor, quit). `↑↓` / `j k` move, `←→` / `h l`
+  change the value in place and apply it immediately, `Enter` opens or runs
+  the row, `t s i c u d r p a x q` jump straight to a row, `q` quits.
+- Theme, style and icon pickers scroll the full list, show a live
+  `starship prompt` preview plus palette swatches for themes, and apply the
+  highlighted entry with `Enter` while staying open; `Esc` goes back.
+- Layouts adapt: full layout with banner and preview, a two-column slim
+  layout for short landscape screens, and a windowed menu for tiny heights.
+  The terminal is queried for its real cursor grid so Android font scaling
+  cannot push rows past the right edge.
+- The studio only calls the same subcommands listed below, so it can never
+  drift from the scriptable CLI. Alternate screen, hidden cursor and raw
+  `stty` state are restored on exit and on signals.
 
 ## Shell engine
 
