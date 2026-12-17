@@ -2,7 +2,8 @@
 # caution design :: control CLI
 set -u
 
-SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
+SELF="$(cd "$(dirname "$SELF")" && pwd)"
 CAUTION_HOME="${CAUTION_HOME:-$(cd "$SELF/.." && pwd)}"
 CONFIG="$CAUTION_HOME/config/starship.toml"
 ACTIVE="$CAUTION_HOME/active/starship.toml"

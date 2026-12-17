@@ -18,8 +18,32 @@ fi
 HISTSIZE=100000
 SAVEHIST=100000
 HISTFILE="$HOME/.zsh_history"
-setopt APPEND_HISTORY INC_APPEND_HISTORY SHARE_HISTORY EXTENDED_HISTORY
+setopt APPEND_HISTORY EXTENDED_HISTORY
 setopt HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS
+# starship init sets promptsubst inside the cached eval below; emulate -L in
+# that function would scope it away, so the option is set here at top level.
+setopt PROMPT_SUBST
+
+# History keeps only commands that exited 0, so autosuggestion ghost text
+# replays working lines only. zshaddhistory holds the entered line back;
+# precmd commits it with print -s on success and drops it on failure. Return
+# the original status from precmd so starship still renders a red arrow on
+# failure. History is written at exit (APPEND_HISTORY, no INC_APPEND_HISTORY).
+autoload -Uz add-zsh-hook 2>/dev/null || true
+_caution_pending=""
+zshaddhistory() {
+  _caution_pending="$1"
+  return 1
+}
+_caution_history_guard() {
+  local rc=$?
+  if (( rc == 0 )) && [[ -n $_caution_pending ]]; then
+    print -sr -- "${_caution_pending%$'\n'}"
+  fi
+  _caution_pending=""
+  return $rc
+}
+add-zsh-hook precmd _caution_history_guard 2>/dev/null || true
 
 # Init scripts are generated once by `caution apply` and re-sourced from cache,
 # so a new shell spawns no starship/zoxide/fzf process at startup.

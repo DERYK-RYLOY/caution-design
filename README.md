@@ -1,15 +1,14 @@
 # caution design
 
-A starship prompt for Termux that reproduces the Space Bums reference look
-exactly: orange user pill → yellow directory pill → blue/aqua ribbon → dark
-time pill, with a green two-line arrow. Built for a 59-column phone screen.
+A starship prompt for Termux with real rounded ribbon caps, no icons, and
+only colors that signal state. Built for a 59-column phone screen.
 
 **Version:** 1.0.0 · **License:** MIT (code), SIL OFL 1.1 (bundled font)
 
 ## The design
 
 ```
-[ user ] ▶ [ dir ] ▶ [ git ] ▶ [ blue ][ aqua ] ▶ [ time ] ▶
+orange pill [ user ] ▶ yellow pill [ dir git ] ▶ dark pill [ 13:31 ]
 ➜
 ```
 
@@ -17,16 +16,16 @@ time pill, with a green two-line arrow. Built for a 59-column phone screen.
   as its foreground and no background, so the half-circle glyph itself becomes
   the rectangle's curved end against the terminal background — nothing pasted
   onto a square block. left U+E0B6 in orange, right U+E0B4 in dark
-- orange user pill (`u0_a199` on Termux), terminal glyph
-- yellow directory pill with folder glyph, one-level truncation (`…/`)
-- optional git band (aqua) and language band (blue), hidden when empty
-- fixed blue → aqua gradient ribbon, then dark time pill with clock glyph
-- dark right cap U+E0B4, chevrons U+E0B0
-- `add_newline = false`; prompt is one line plus the arrow line
+- orange pill = current user (`u0_a199` on Termux); no icon glyph
+- yellow pill = directory + git branch/status, merged; hidden when not in a
+  repo; one-level truncation (`…/`)
+- dark pill = clock (`%H:%M`), and command duration when a command takes
+  1.5s or longer (so the duration only appears when there is one to show)
+- `add_newline = false`; prompt is one line plus the green/red `➜` line
+- no decorative gradient bands, no terminal/folder/git/lang/clock icons
 
-Palette is the exact starship `gruvbox-rainbow` set: orange `#d65d0e`,
-yellow `#d79921`, blue `#458588`, aqua `#689d6a`, dark `#3c3836`,
-foreground `#fbf1c7`.
+Palette is trimmed to what carries state: orange `#d65d0e`, yellow `#d79921`,
+dark `#3c3836`, green `#98971a`, red `#cc241d`, foreground `#fbf1c7`.
 
 ## Install on Termux
 
@@ -59,7 +58,11 @@ caution version
 `USER` from `LOGNAME` when Android leaves it empty, shares 100k history,
 caches tool init scripts by binary + mtime + size (`zsh/stat`), removes
 starship's `RPROMPT` command substitution so the prompt renders once, and
-replaces `PROMPT2` with a static continuation marker. Plugins are optional.
+replaces `PROMPT2` with a static continuation marker. History only commits
+commands that exit 0: `zshaddhistory` holds each line and a `precmd` hook
+adds it with `print -s` only on success, so autosuggestions never replay
+failed lines while the prompt status/arrow still sees the real exit code.
+Plugins are optional.
 
 ## Uninstall
 

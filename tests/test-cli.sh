@@ -36,5 +36,8 @@ if command -v zsh >/dev/null 2>&1; then
   check "shell syntax" "$(zsh -n "$ROOT/config/caution.zsh" 2>/dev/null && echo yes || echo no)"
 fi
 check "version" "$([ "$(CAUTION_HOME="$SB/home" bash "$SB/home/bin/caution" version)" = 1.0.0 ] && echo yes || echo no)"
+mkdir -p "$SB/linkdir"
+ln -sf "$SB/home/bin/caution" "$SB/linkdir/caution"
+check "home resolves through symlink" "$([ "$(PATH="$SB/stub:$PATH" bash "$SB/linkdir/caution" version)" = 1.0.0 ] && echo yes || echo no)"
 printf '\n[cli] %d passed · %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

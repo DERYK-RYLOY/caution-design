@@ -1,16 +1,14 @@
 # caution design :: Space Bums reference prompt, tuned for Termux/59 columns
+# every color carries state: orange=user, yellow=directory(+git),
+# dark=clock (+duration when slow). no decorative bands, no icon glyphs.
 palette = "caution"
 add_newline = false
 
-format = "[](fg:accent)$username[](fg:accent bg:accent2)$directory( [](fg:accent2 bg:git)$git_branch[ ](bg:git)$git_status )( [](fg:accent2 bg:blue)$python$nodejs$rust$golang[ ](bg:blue))[](fg:accent2 bg:blue)[ ](bg:blue)[](fg:blue bg:aqua)[ ](bg:aqua)[](fg:aqua bg:bg1)$time[](fg:bg1)$line_break$character"
+format = "[](fg:accent)$username[](fg:accent bg:accent2)$directory$git_branch$git_status[](fg:accent2 bg:bg1)$cmd_duration$time[](fg:bg1)$line_break$character"
 
 [palettes.caution]
 fg0 = "#fbf1c7"
 bg1 = "#3c3836"
-bg3 = "#665c54"
-blue = "#458588"
-aqua = "#689d6a"
-git = "#689d6a"
 green = "#98971a"
 accent = "#d65d0e"
 red = "#cc241d"
@@ -20,64 +18,43 @@ accent2 = "#d79921"
 show_always = true
 style_user = "bg:accent fg:fg0"
 style_root = "bg:accent fg:fg0"
-format = '[ $user ]($style)'
+format = '[ $user ]($style)'
 
 [directory]
 style = "bg:accent2 fg:fg0"
-format = '[ $path ]($style)'
+format = '[ $path ]($style)'
 truncation_length = 1
 truncation_symbol = "…/"
 
 [git_branch]
-symbol = "󰘬"
-style = "bg:git fg:fg0"
-format = '[[ $symbol $branch ](fg:fg0 bg:git)]($style)'
+style = "bg:accent2 fg:fg0"
+format = '[ $branch ]($style)'
 truncation_length = 10
 truncation_symbol = "…"
 
 [git_status]
-style = "bg:git fg:fg0"
-format = '[[($all_status$ahead_behind )](fg:fg0 bg:git)]($style)'
-ahead = '  $count'
-behind = '  $count'
-diverged = '  $ahead_count  $behind_count'
-untracked = ' 󰐷 $count'
-modified = ' 󰃤 $count'
-staged = ' 󰓾 $count'
-renamed = ' 󰃤 $count'
-conflicted = ' 󰛳 $count'
-stashed = ' 󰓾'
-
-[python]
-symbol = "󰎙"
-style = "bg:blue fg:fg0"
-format = '[[ $symbol( $version) ](fg:fg0 bg:blue)]($style)'
-
-[nodejs]
-symbol = "󰎙"
-style = "bg:blue fg:fg0"
-format = '[[ $symbol( $version) ](fg:fg0 bg:blue)]($style)'
-
-[rust]
-symbol = "󰎙"
-style = "bg:blue fg:fg0"
-format = '[[ $symbol( $version) ](fg:fg0 bg:blue)]($style)'
-
-[golang]
-symbol = "󰎙"
-style = "bg:blue fg:fg0"
-format = '[[ $symbol( $version) ](fg:fg0 bg:blue)]($style)'
+style = "bg:accent2 fg:fg0"
+format = '[ $all_status$ahead_behind]($style)'
+ahead = " ↑$count"
+behind = " ↓$count"
+diverged = " ↑$ahead_count ↓$behind_count"
+untracked = " +$count"
+modified = " !$count"
+staged = " +$count"
+renamed = " ~$count"
+conflicted = " ×$count"
+stashed = " $"
 
 [cmd_duration]
 min_time = 1500
-style = "bg:bg3 fg:fg0"
-format = '[[  $duration ](fg:fg0 bg:bg3)]($style)'
+style = "bg:bg1 fg:fg0"
+format = '[ $duration ]($style)'
 
 [time]
 disabled = false
 time_format = "%H:%M"
 style = "bg:bg1 fg:fg0"
-format = '[[  $time ](fg:fg0 bg:bg1)]($style)'
+format = '[ $time ]($style)'
 
 [character]
 format = "$symbol "
