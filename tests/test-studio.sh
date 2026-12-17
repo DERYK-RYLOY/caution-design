@@ -16,12 +16,16 @@ cp "$ROOT/config/themes.conf" "$SB/home/config/themes.conf"
 cp "$ROOT/config/styles.conf" "$SB/home/config/styles.conf"
 cp "$ROOT/config/icons.conf" "$SB/home/config/icons.conf"
 cp "$ROOT"/config/banner*.ans "$SB/home/config/"
+mkdir -p "$SB/home/config/banner-frames"
+cp "$ROOT"/config/banner-frames/*.ans "$SB/home/config/banner-frames/"
 cp "$ROOT/VERSION" "$SB/home/VERSION"
 chmod +x "$SB/home/bin/caution"
 for t in starship zoxide fzf; do
   printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "stub $1"' > "$SB/stub/$t"
   chmod +x "$SB/stub/$t"
 done
+printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >> "'"$SB"'/stub/url.log"' > "$SB/stub/termux-open-url"
+chmod +x "$SB/stub/termux-open-url"
 CAUTION="$SB/home/bin/caution"
 export CAUTION_HOME="$SB/home"
 export PATH="$SB/stub:$PATH"
@@ -44,13 +48,37 @@ check "help lists studio" "$yes"
 case "$out" in *"studio|menu|ui"*) yes=yes ;; *) yes=no ;; esac
 check "help lists studio aliases" "$yes"
 
-for spec in "banner-xs.ans 3 34" "banner-sm.ans 4 46" "banner.ans 5 56" "banner-lg.ans 6 64"; do
+for spec in "banner-xs.ans 4 34" "banner-sm.ans 5 46" "banner.ans 6 56" "banner-lg.ans 7 64"; do
   set -- $spec
   f="$SB/home/config/$1"
   rows="$(wc -l < "$f" | tr -d ' ')"
   check "$1 present with $2 rows" "$([ -s "$f" ] && [ "$rows" = "$2" ] && echo yes || echo no)"
   check "$1 keeps truecolor blocks" "$(grep -q $'\033\[38;2;' "$f" && echo yes || echo no)"
 done
+
+frames="$(find "$SB/home/config/banner-frames" -name '*.ans' -size +0c | wc -l | tr -d ' ')"
+check "32 shimmer frames present" "$([ "$frames" = 32 ] && echo yes || echo no)"
+for v in xs sm base lg; do
+  miss=0
+  for i in 1 2 3 4 5 6 7 8; do [ -s "$SB/home/config/banner-frames/$v-$i.ans" ] || miss=1; done
+  check "shimmer frames complete: $v" "$([ "$miss" = 0 ] && echo yes || echo no)"
+done
+
+out="$("$CAUTION" support --print 2>&1)"
+case "$out" in *256780344722*) yes=yes ;; *) yes=no ;; esac
+check "support card shows MoMo" "$yes"
+case "$out" in *bc1q7nqhrrj8k0w3ec34u5ghngmxjc634wy3rmxv3h*) yes=yes ;; *) yes=no ;; esac
+check "support card shows BTC" "$yes"
+case "$out" in *TLVtQLjwZUhV5NiR6EYX451JcWfKpoErYM*) yes=yes ;; *) yes=no ;; esac
+check "support card shows USDT" "$yes"
+case "$out" in *caution-design/blob/main/SUPPORT.md*) yes=yes ;; *) yes=no ;; esac
+check "support card links repo SUPPORT" "$yes"
+case "$out" in *"opening in browser"*) yes=no ;; *) yes=yes ;; esac
+check "support --print never opens a browser" "$yes"
+
+out="$("$CAUTION" help 2>&1)"
+case "$out" in *"support the work"*) yes=yes ;; *) yes=no ;; esac
+check "help lists support command" "$yes"
 
 if command -v python3 >/dev/null 2>&1 || command -v python >/dev/null 2>&1; then
   PY="$(command -v python3 || command -v python)"
@@ -89,6 +117,9 @@ raw = pump(2.5)
 txt = re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', raw.decode('utf-8', 'replace'))
 print('HOME' if 'design studio' in txt else 'NOHOME')
 print('MENU' if 'theme' in txt and 'stripes' in txt else 'NOMENU')
+print('SUPPORT' if 'tip the bench' in txt else 'NOSUPPORT')
+os.write(fd, b'm')
+pump(0.5)
 os.write(fd, b'j')
 txt2 = re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', pump(0.8).decode('utf-8', 'replace'))
 print('MOVED' if 'style' in txt2 else 'NOMOVE')
@@ -109,7 +140,9 @@ except OSError:
 PY
   check "pty studio draws home" "$(grep -q '^HOME$' "$SB/pty.out" && echo yes || echo no)"
   check "pty studio draws menu" "$(grep -q '^MENU$' "$SB/pty.out" && echo yes || echo no)"
+  check "pty studio shows support row" "$(grep -q '^SUPPORT$' "$SB/pty.out" && echo yes || echo no)"
   check "pty studio reacts to keys" "$(grep -q '^MOVED$' "$SB/pty.out" && echo yes || echo no)"
+  check "pty studio support hotkey opens SUPPORT page" "$(grep -q 'caution-design/blob/main/SUPPORT.md' "$SB/stub/url.log" 2>/dev/null && echo yes || echo no)"
 fi
 
 printf '  [studio] %d passed · %d failed\n' "$pass" "$fail"

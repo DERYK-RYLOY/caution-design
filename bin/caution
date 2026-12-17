@@ -523,7 +523,7 @@ cmd_stripes() {
 STUDIO_ROWS=24
 STUDIO_COLS=80
 STUDIO_FRAME=()
-STUDIO_ITEMS=(theme style icon clock duration dir stripes preview apply doctor quit)
+STUDIO_ITEMS=(theme style icon clock duration dir stripes preview apply doctor support quit)
 STUDIO_MODE=home
 STUDIO_CURSOR=0
 STUDIO_RUN=1
@@ -540,6 +540,15 @@ STUDIO_PREVIEW=""
 STUDIO_BANNER_FILE=""
 STUDIO_BANNER=()
 STUDIO_BANNER_W=0
+STUDIO_BANNER_VARIANT=""
+STUDIO_ANIM=0
+STUDIO_ANIM_NEXT=0
+STUDIO_HAS_FRAMES=0
+STUDIO_TIMEOUT=0
+SUPPORT_URL="https://github.com/DERYK-RYLOY/caution-design/blob/main/SUPPORT.md"
+SUPPORT_MOMO="256780344722"
+SUPPORT_BTC="bc1q7nqhrrj8k0w3ec34u5ghngmxjc634wy3rmxv3h"
+SUPPORT_USDT="TLVtQLjwZUhV5NiR6EYX451JcWfKpoErYM"
 STUDIO_PICK_KIND=""
 STUDIO_PICK_IDX=0
 STUDIO_PICK_IDS=()
@@ -675,19 +684,23 @@ studio_size() {
 }
 
 studio_banner() {
-  local want="" bw=0
+  local want="" bw=0 variant=""
   if (( STUDIO_COLS >= 70 )); then
-    want="$CONFIG_DIR/banner-lg.ans"; bw=64
+    want="$CONFIG_DIR/banner-lg.ans"; bw=64; variant=lg
   elif (( STUDIO_COLS >= 58 )); then
-    want="$CONFIG_DIR/banner.ans"; bw=56
+    want="$CONFIG_DIR/banner.ans"; bw=56; variant=base
   elif (( STUDIO_COLS >= 48 )); then
-    want="$CONFIG_DIR/banner-sm.ans"; bw=46
+    want="$CONFIG_DIR/banner-sm.ans"; bw=46; variant=sm
   elif (( STUDIO_COLS >= 36 )); then
-    want="$CONFIG_DIR/banner-xs.ans"; bw=34
+    want="$CONFIG_DIR/banner-xs.ans"; bw=34; variant=xs
   fi
   if [ -z "$want" ] || [ ! -r "$want" ]; then
-    STUDIO_BANNER=(); STUDIO_BANNER_W=0
+    STUDIO_BANNER=(); STUDIO_BANNER_W=0; STUDIO_BANNER_VARIANT=""
     return 1
+  fi
+  if (( STUDIO_ANIM > 0 )); then
+    local frame="$CONFIG_DIR/banner-frames/$variant-$STUDIO_ANIM.ans"
+    [ -r "$frame" ] && want="$frame"
   fi
   if [ "$want" != "$STUDIO_BANNER_FILE" ]; then
     STUDIO_BANNER=()
@@ -698,6 +711,7 @@ studio_banner() {
     STUDIO_BANNER_FILE="$want"
   fi
   STUDIO_BANNER_W=$bw
+  STUDIO_BANNER_VARIANT=$variant
   return 0
 }
 
@@ -746,6 +760,7 @@ studio_value() {
     preview) printf 'render prompt' ;;
     apply) printf 'write config' ;;
     doctor) printf 'health check' ;;
+    support) printf 'tip the bench' ;;
     quit) printf 'leave studio' ;;
   esac
 }
@@ -759,6 +774,7 @@ studio_item_line() {
     preview) hint='run' ;;
     apply) hint='write' ;;
     doctor) hint='check' ;;
+    support) hint='tip' ;;
     quit) hint='q' ;;
   esac
   vw=$(( cw - 2 - 2 - lw - 1 - hw ))
@@ -832,10 +848,10 @@ studio_preview_line() {
 studio_render_home() {
   studio_margins
   local cols=$STUDIO_COLS rows=$STUDIO_ROWS cw=$S_CW mpad=$S_MPAD
-  local n=${#STUDIO_ITEMS[@]} banner_h=0 base spare show_banner=0 show_preview=0
+  local n=${#STUDIO_ITEMS[@]} banner_h=0 base spare show_banner=0 show_preview=0 show_gap=0
   STUDIO_FRAME=()
   if studio_banner; then banner_h=${#STUDIO_BANNER[@]}; fi
-  base=$(( n + 3 + 4 ))
+  base=$(( n + 6 ))
   if (( rows < base )); then
     if (( rows >= 7 && cols >= 56 )); then
       studio_render_wide
@@ -851,6 +867,10 @@ studio_render_home() {
   fi
   if (( spare >= 1 )); then
     show_preview=1
+    spare=$(( spare - 1 ))
+  fi
+  if (( show_preview && spare >= 1 )); then
+    show_gap=1
     spare=$(( spare - 1 ))
   fi
   if (( spare >= 1 )); then
@@ -878,7 +898,7 @@ studio_render_home() {
     esac
     studio_item_line "$item" "$cw" "$(( i == STUDIO_CURSOR ? 1 : 0 ))" "$mpad"
   done
-  frame_blank
+  (( show_preview && show_gap )) && frame_blank
   (( show_preview )) && studio_preview_line
   studio_footer "$cw" "$mpad"
 }
@@ -1024,9 +1044,18 @@ studio_render_picker() {
 }
 
 studio_read_key() {
-  local k a b
+  local timeout=${1:-} k a b
   STUDIO_KEY=""
-  IFS= read -rsn1 k || return 0
+  STUDIO_TIMEOUT=0
+  if [ -n "$timeout" ]; then
+    IFS= read -rsn1 -t "$timeout" k
+    if [ $? -ne 0 ] || [ -z "$k" ]; then
+      STUDIO_TIMEOUT=1
+      return 0
+    fi
+  else
+    IFS= read -rsn1 k || return 0
+  fi
   case "$k" in
     $'\033')
       IFS= read -rsn1 -t 0.02 a || { STUDIO_KEY=ESC; return 0; }
@@ -1243,6 +1272,10 @@ studio_activate() {
         STUDIO_TOAST="doctor: issues found"
       fi
       ;;
+    support)
+      cmd_support --open >/dev/null 2>&1
+      STUDIO_TOAST="opened support page"
+      ;;
     quit) STUDIO_RUN=0 ;;
   esac
 }
@@ -1265,8 +1298,27 @@ studio_home_key() {
     p) STUDIO_CURSOR=7; studio_activate ;;
     a) STUDIO_CURSOR=8; studio_activate ;;
     x) STUDIO_CURSOR=9; studio_activate ;;
+    m) STUDIO_CURSOR=10; studio_activate ;;
     q) STUDIO_RUN=0 ;;
   esac
+}
+
+studio_anim_tick() {
+  # Shimmer sweep: frames 1..8 cross the wordmark, then rest before the next pass.
+  if [ "$STUDIO_HAS_FRAMES" != 1 ] || [ "$STUDIO_MODE" != home ]; then
+    return 0
+  fi
+  if (( STUDIO_ANIM > 0 )); then
+    STUDIO_ANIM=$((STUDIO_ANIM + 1))
+    if (( STUDIO_ANIM >= 9 )); then
+      STUDIO_ANIM=0
+      STUDIO_ANIM_NEXT=$((SECONDS + 3))
+    fi
+    STUDIO_BANNER_FILE=""
+  elif (( SECONDS >= STUDIO_ANIM_NEXT )); then
+    STUDIO_ANIM=1
+    STUDIO_BANNER_FILE=""
+  fi
 }
 
 studio_restore() {
@@ -1292,6 +1344,11 @@ cmd_studio() {
   STUDIO_SYNC_KEY=""
   STUDIO_PREVIEW_KEY=""
   STUDIO_TOAST=""
+  STUDIO_HAS_FRAMES=0
+  [ -d "$CONFIG_DIR/banner-frames" ] && STUDIO_HAS_FRAMES=1
+  STUDIO_ANIM=1
+  STUDIO_ANIM_NEXT=$((SECONDS + 3))
+  STUDIO_BANNER_FILE=""
   STUDIO_ACTIVE=1
   trap 'studio_restore' EXIT
   trap 'STUDIO_RUN=0; studio_restore' INT TERM HUP
@@ -1306,8 +1363,17 @@ cmd_studio() {
       studio_render_home
     fi
     frame_flush
-    studio_read_key
+    studio_read_key 0.12
+    if [ "$STUDIO_TIMEOUT" = 1 ]; then
+      studio_anim_tick
+      continue
+    fi
     [ -n "$STUDIO_KEY" ] || continue
+    if (( STUDIO_ANIM > 0 )); then
+      STUDIO_ANIM=0
+      STUDIO_ANIM_NEXT=$((SECONDS + 3))
+      STUDIO_BANNER_FILE=""
+    fi
     if [ "$STUDIO_MODE" = picker ]; then
       studio_picker_key
     else
@@ -1315,6 +1381,48 @@ cmd_studio() {
     fi
   done
   studio_restore
+}
+
+cmd_support() {
+  local open=0 force=0 arg url=$SUPPORT_URL
+  for arg in "$@"; do
+    case "$arg" in
+      --print|--no-open) open=0; force=1 ;;
+      --open) open=2; force=1 ;;
+      -h|--help)
+        printf '%s\n' 'caution support :: keep the bench lit' \
+          'usage: caution support [--print|--open]' \
+          '  default   print this card; open the repo SUPPORT page in a terminal' \
+          '  --print   card only, never launch a browser' \
+          '  --open    open the SUPPORT page (termux-open-url)' \
+          '  MTN MoMo  256780344722' \
+          '  BTC       bc1q7nqhrrj8k0w3ec34u5ghngmxjc634wy3rmxv3h' \
+          '  USDT TRC  TLVtQLjwZUhV5NiR6EYX451JcWfKpoErYM'
+        return 0 ;;
+    esac
+  done
+  if [ "$open" = 0 ] && [ "$force" = 0 ] && [ -t 1 ]; then open=1; fi
+  if [ -t 1 ]; then
+    printf '\033[38;2;242;196;48m▐\033[0m \033[1mcaution\033[0m \033[2m· support the work\033[0m\n'
+    printf '%s\n' '  free forever · no paywall · donations buy the hours behind the next build' ''
+    printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n' 'MTN Uganda Mobile Money' "$SUPPORT_MOMO"
+    printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n' 'Bitcoin · BTC' "$SUPPORT_BTC"
+    printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n\n' 'USDT · Tron (TRC-20)' "$SUPPORT_USDT"
+    printf '  \033[2mcards + QR codes\033[0m %s\n' "$url"
+    if [ "$open" -ge 1 ] && command -v termux-open-url >/dev/null 2>&1; then
+      termux-open-url "$url" >/dev/null 2>&1 &
+      printf '  \033[2mopening in browser…\033[0m\n'
+    else
+      printf '  \033[2mopen the studio (caution) and press m, or run: caution support --open\033[0m\n'
+    fi
+  else
+    printf '%s\n' 'caution design · support the work' \
+      'free forever · no paywall · donations buy the hours behind the next build' '' \
+      'MTN Uganda Mobile Money' "  $SUPPORT_MOMO" \
+      'Bitcoin · BTC' "  $SUPPORT_BTC" \
+      'USDT · Tron (TRC-20)' "  $SUPPORT_USDT" '' \
+      "cards + QR codes: $url"
+  fi
 }
 
 cmd_home() {
@@ -1332,6 +1440,7 @@ cmd_home() {
   printf '  stripes   %s\n' "$STRIPES"
   if [ -r "$ACTIVE" ]; then printf '  active    built\n'; else printf '  active    missing\n'; fi
   printf 'open the studio: caution\n'
+  printf 'tip the bench: caution support\n'
 }
 # cmd_toggle writes its result into REPLY
 case "${1:-}" in
@@ -1357,6 +1466,7 @@ case "${1:-}" in
   stripes)  cmd_stripes "${2:-}" ;;
   dir)      cmd_dir "${2:-}" ;;
   settings) cmd_settings ;;
+  support)  cmd_support "${@:2}" ;;
   version|-V|--version)
     _v=dev
     IFS= read -r _v < "$CAUTION_HOME/VERSION" 2>/dev/null || true
@@ -1381,6 +1491,7 @@ case "${1:-}" in
       '  duration [on|off|toggle] show or hide slow-command duration' \
       '  stripes [on|off|0-12]    end-of-bar chevron ribbon through theme colors' \
       '  dir [name|smart|full]    directory truncation mode' \
+      '  support                  support the work: MoMo / BTC / USDT + repo page' \
       '  settings                 print current settings' \
       '  version | help' ;;
   *) bad "unknown command: $1"; exit 1 ;;

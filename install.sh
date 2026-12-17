@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 # caution design :: Termux installer
 set -Eeuo pipefail
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ ! -f "$SRC/config/themes.conf" ]; then
-  url="${CAUTION_URL:-}"
-  if [ -z "$url" ]; then
-    printf 'caution design: run from the repo, the self-contained installer, or set CAUTION_URL.\n' >&2
-    exit 1
-  fi
+DEFAULT_URL="https://github.com/DERYK-RYLOY/caution-design/archive/refs/heads/main.tar.gz"
+self="${BASH_SOURCE[0]:-}"
+SRC=""
+if [ -n "$self" ] && [ -f "$self" ]; then
+  SRC="$(cd "$(dirname "$self")" && pwd)"
+fi
+if [ -z "$SRC" ] || [ ! -f "$SRC/config/themes.conf" ]; then
+  url="${CAUTION_URL:-$DEFAULT_URL}"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/caution-fetch.XXXXXX")"
   trap 'rm -rf "$tmp"' EXIT
   case "$url" in
-    *.tar.gz|*.tgz) curl -fsSL "$url" | tar -xz -C "$tmp" ;;
-    *) git clone --depth 1 "$url" "$tmp/src" >/dev/null 2>&1 || { printf 'download failed: %s\n' "$url" >&2; exit 1; } ;;
+    *.tar.gz|*.tgz)
+      curl -fsSL "$url" | tar -xz -C "$tmp" || { printf 'download failed: %s\n' "$url" >&2; exit 1; } ;;
+    *)
+      git clone --depth 1 "$url" "$tmp/src" >/dev/null 2>&1 || { printf 'download failed: %s\n' "$url" >&2; exit 1; } ;;
   esac
   found="$(find "$tmp" -maxdepth 3 -name install.sh -print -quit 2>/dev/null || true)"
   [ -n "$found" ] || { printf 'install.sh not found in download\n' >&2; exit 1; }
-  exec bash "$found" "$@"
+  rc=0
+  bash "$found" "$@" || rc=$?
+  rm -rf "$tmp"
+  trap - EXIT
+  exit "$rc"
 fi
 HOME_DIR="${HOME:-}"
 CAUTION_HOME="${CAUTION_HOME:-$HOME_DIR/.config/caution}"

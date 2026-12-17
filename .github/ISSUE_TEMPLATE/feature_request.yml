@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a new theme, style, icon, layout, or CLI feature.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type of addition
+      options:
+        - New theme
+        - New prompt style
+        - New user-pill icon
+        - Studio UI / layout
+        - Banner art or animation
+        - CLI / installer
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: What should be added, and why?
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: This keeps the existing defaults and free-forever model
+          required: true
+        - label: For icons/themes, I checked the glyph or palette renders on Termux
+          required: false

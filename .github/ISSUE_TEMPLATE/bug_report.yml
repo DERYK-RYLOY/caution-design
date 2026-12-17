@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in the studio, CLI, banner, or installer does not work.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paste the exact command and what happened. Screenshots help.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the issue?
+      options:
+        - Installer (install.sh)
+        - Studio UI / layout / keys
+        - Banner or shimmer animation
+        - Prompt rendering (starship / zsh engine)
+        - Theme, style, or icon picker
+        - CLI command (apply, doctor, support, …)
+        - Docs / README
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command that triggered it
+      placeholder: "caution / caution support / curl … | bash"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      placeholder: "Paste the output or attach a screenshot"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Termux version and device
+      placeholder: "Termux 0.118.x · Android 14 · 59 columns"
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`caution doctor` output"
+      render: text
