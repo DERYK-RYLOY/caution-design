@@ -1,4 +1,6 @@
 active/
 cache/
+settings.conf
 *.bak.*
 *.tmp
+dist/

@@ -1,44 +1,135 @@
 # caution design
 
-A starship prompt for Termux with real rounded ribbon caps, no icons, and
-only colors that signal state. Built for a 59-column phone screen.
+A starship prompt for Termux with real rounded ribbon caps, no icons, and a
+configurable look: 30 prompt styles, 30 color themes, clock off by default,
+and a one-shot installer. Built for a 59-column phone screen.
 
 **Version:** 1.0.0 · **License:** MIT (code), SIL OFL 1.1 (bundled font)
 
 ## The design
 
 ```
-orange pill [ user ] ▶ yellow pill [ dir git ] ▶ dark pill [ 13:31 ]
+ u0_a199  caution-design 
 ➜
 ```
 
 - rounded ends are real geometry: the cap cell carries only the segment color
   as its foreground and no background, so the half-circle glyph itself becomes
-  the rectangle's curved end against the terminal background — nothing pasted
-  onto a square block. left U+E0B6 in orange, right U+E0B4 in dark
+  the rectangle's curved end against the terminal background. left U+E0B6 in
+  the accent color, right U+E0B4 in dark
 - orange pill = current user (`u0_a199` on Termux); no icon glyph
-- yellow pill = directory + git branch/status, merged; hidden when not in a
-  repo; one-level truncation (`…/`)
-- dark pill = clock (`%H:%M`), and command duration when a command takes
-  1.5s or longer (so the duration only appears when there is one to show)
+- yellow pill = directory + git branch/status, merged; one-level truncation
+  configurable (`name`, `smart`, `full`)
+- dark pill = clock and command duration; **clock is off by default** and
+  toggled with `caution clock on`; duration appears when a command takes
+  1.5s or longer
 - `add_newline = false`; prompt is one line plus the green/red `➜` line
 - no decorative gradient bands, no terminal/folder/git/lang/clock icons
 
-Palette is trimmed to what carries state: orange `#d65d0e`, yellow `#d79921`,
-dark `#3c3836`, green `#98971a`, red `#cc241d`, foreground `#fbf1c7`.
+Palette is trimmed to what carries state: accent (user), accent2 (directory +
+git), dark (time/duration), green (success arrow), red (error arrow),
+foreground (text). The exact colors come from the active theme.
 
-## Install on Termux
+## Look controls
+
+Everything is stored in `~/.config/caution/settings.conf` and baked into
+`~/.config/caution/active/starship.toml` by `caution apply`.
+
+| Setting | Default | Command | Values |
+| --- | --- | --- | --- |
+| theme | `gruvbox` | `caution theme <name>` | 30 themes, `caution themes` |
+| style | `1` | `caution style <id\|name>` | 30 styles, `caution styles` |
+| clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
+| directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
+| duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
+
+### Themes (30)
+
+`gruvbox`, `gruvbox-light`, `dracula`, `nord`, `catppuccin-mocha`,
+`catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`,
+`tokyo-night`, `tokyo-storm`, `rose-pine`, `rose-pine-moon`,
+`solarized-dark`, `solarized-light`, `one-dark`, `monokai`, `everforest`,
+`kanagawa`, `ayu-dark`, `ayu-mirage`, `synthwave`, `cyberpunk`, `matrix`,
+`ocean`, `forest`, `sunset`, `candy`, `mono`, `amber`, `vapor`.
+
+Theme definitions live in `config/themes.conf`: `id|title|accent|accent2|bg1|fg0|green|red`.
+Add a line to add a theme; it shows up in `caution themes` immediately.
+
+### Styles (30)
+
+Three geometries: `pill` (caps + filled backgrounds), `powerline` (filled
+segments, no caps, arrow steps), `line` (foreground only, no fill, optional
+wrappers).
+
+| # | id | geometry | look |
+| --- | --- | --- | --- |
+| 1 | classic | pill | rounded caps, chevron pills |
+| 2 | round-arrow | pill | rounded caps, `▸` separators |
+| 3 | round-pipe | pill | rounded caps, `│` separators |
+| 4 | round-angle | pill | rounded caps, `›` separators |
+| 5 | round-dot | pill | rounded caps, `·` separators |
+| 6 | round-blade | pill | rounded caps, `◆` separators |
+| 7 | power-chevron | powerline | solid powerline chevron |
+| 8 | power-round | powerline | solid powerline round cap |
+| 9 | power-triangle | powerline | `▸` powerline |
+| 10 | power-open | powerline | `▹` powerline |
+| 11 | power-angle | powerline | `›` powerline |
+| 12 | power-pipe | powerline | `│` powerline |
+| 13 | power-block | powerline | `█` block steps |
+| 14 | square-right | pill | `▐`/`▌` half-block caps |
+| 15 | square-bar | pill | thin bar caps |
+| 16 | half-left | pill | round left cap, square right cap |
+| 17 | half-right | pill | square left cap, round right cap |
+| 18 | corner-top | pill | `╭`/`╮` corners |
+| 19 | corner-bottom | pill | `╰`/`╯` corners |
+| 20 | double-edge | pill | heavy bar caps and separators |
+| 21 | line-chevron | line | `▸` separators, no fill |
+| 22 | line-pipe | line | `│` separators, no fill |
+| 23 | line-angle | line | `›` separators, no fill |
+| 24 | line-dot | line | `·` separators, no fill |
+| 25 | line-arrow | line | `»` separators, no fill |
+| 26 | line-spark | line | `✦` separators, no fill |
+| 27 | guillemet | line | `« »` wrapped fields |
+| 28 | prim | line | `‹ ›` wrapped fields |
+| 29 | line-colon | line | `:` separators, no fill |
+| 30 | line-tilde | line | `~` separators, no fill |
+
+Style definitions live in `config/styles.conf`:
+`id|name|geom|capL|capR|sep|wrapL|wrapR|note`. The generator in
+`bin/caution` builds module formats, main format, and the palette block from
+the row, so the table is the single source of truth.
+
+## One-shot install
+
+On Termux, run the self-contained installer (payload embedded, installs
+packages and sets up everything):
+
+```bash
+bash caution-install.sh
+```
+
+Build it from a checkout with:
+
+```bash
+bash tools/build-dist.sh    # writes dist/caution-install.sh
+```
+
+Or run the repo installer directly:
 
 ```bash
 bash install.sh
 ```
 
-The installer checks the Termux prefix, installs packages, stages the bundled
-Nerd Font, deploys `config/bin/tools`, links `caution` into `$PREFIX/bin`,
-seeds the active config and init cache, clones pinned zsh plugins, wires the
-managed block in `~/.zshrc`, adds the two-row extra-keys line, and sets zsh as
-the login shell. Flags: `--skip-update --no-font --no-plugins --dry-run
---force -h`.
+If `install.sh` is piped without a checkout beside it, it downloads the
+repo from `CAUTION_URL` (git URL or `.tar.gz`) and continues.
+
+The installer checks the Termux prefix, installs packages, stages the
+bundled Nerd Font, deploys `config/bin/tools`, links `caution` into
+`$PREFIX/bin`, generates the active config and seeds the init cache, clones
+pinned zsh plugins, wires the managed block in `~/.zshrc`, adds the two-row
+extra-keys line, and sets zsh as the login shell. It keeps existing
+`settings.conf` across upgrades. Flags: `--skip-update --no-font
+--no-plugins --dry-run --force -h`.
 
 Open a new session. No atuin startup cost; starship/zoxide/fzf init scripts
 are cached and re-sourced from `$HOME/.config/caution/cache`.
@@ -46,9 +137,17 @@ are cached and re-sourced from `$HOME/.config/caution/cache`.
 ## CLI
 
 ```bash
-caution apply     # rebuild active config + init cache
-caution status    # home, config, active state, cache count
-caution doctor    # health checks
+caution apply          # rebuild active config + init cache
+caution status         # home, config, active state, theme, style, toggles, cache count
+caution doctor         # health checks
+caution themes         # list 30 themes, mark current
+caution theme dracula  # switch theme
+caution styles         # list 30 styles, mark current
+caution style 14       # switch style by id or name
+caution clock on       # show the clock; off hides it (default off)
+caution duration off   # hide slow-command duration
+caution dir smart      # name | smart | full
+caution settings       # print current settings
 caution version
 ```
 
@@ -84,4 +183,6 @@ STARSHIP=/path/to/starship REQUIRE_STARSHIP=1 bash tests/run.sh
 The render suite checks cap/chevron counts, palette bands, two-line output,
 git branch, and status 127 with the real starship binary. The CLI suite
 checks config generation, cache seeding, `RPROMPT` removal, static
-continuation, shell syntax, and version.
+continuation, shell syntax, version, and symlink-resolved home. The features
+suite checks all 30 themes, all 30 styles rendering clean, clock off by
+default and on when toggled, directory modes, and duration toggle.

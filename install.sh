@@ -2,6 +2,22 @@
 # caution design :: Termux installer
 set -Eeuo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ ! -f "$SRC/config/themes.conf" ]; then
+  url="${CAUTION_URL:-}"
+  if [ -z "$url" ]; then
+    printf 'caution design: run from the repo, the self-contained installer, or set CAUTION_URL.\n' >&2
+    exit 1
+  fi
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/caution-fetch.XXXXXX")"
+  trap 'rm -rf "$tmp"' EXIT
+  case "$url" in
+    *.tar.gz|*.tgz) curl -fsSL "$url" | tar -xz -C "$tmp" ;;
+    *) git clone --depth 1 "$url" "$tmp/src" >/dev/null 2>&1 || { printf 'download failed: %s\n' "$url" >&2; exit 1; } ;;
+  esac
+  found="$(find "$tmp" -maxdepth 3 -name install.sh -print -quit 2>/dev/null || true)"
+  [ -n "$found" ] || { printf 'install.sh not found in download\n' >&2; exit 1; }
+  exec bash "$found" "$@"
+fi
 HOME_DIR="${HOME:-}"
 CAUTION_HOME="${CAUTION_HOME:-$HOME_DIR/.config/caution}"
 PREFIX="${PREFIX:-}"

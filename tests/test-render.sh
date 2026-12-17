@@ -21,8 +21,8 @@ host() {
   if command -v cygpath >/dev/null 2>&1 && [[ "$(uname -s)" == MINGW* || "$(uname -s)" == MSYS* ]]; then cygpath -m "$1"; else printf '%s' "$1"; fi
 }
 render() {
-  STARSHIP_SHELL=zsh STARSHIP_CONFIG="$(host "$SB/home/starship.toml")" \
-    "$STARSHIP_BIN" prompt --path "$(host "$1")" --status 0 2>"$SB/err"
+  (cd "$1" && STARSHIP_SHELL=zsh STARSHIP_CONFIG="$(host "$SB/home/starship.toml")" \
+    "$STARSHIP_BIN" prompt --path "$(host "$1")" --status 0 2>"$SB/err")
 }
 LEFT="$(printf '\356\202\266')"; RIGHT="$(printf '\356\202\264')"; ARROW="$(printf '\356\202\260')"
 out="$(render "$SB/home")"

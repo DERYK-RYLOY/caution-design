@@ -12,6 +12,8 @@ trap 'rm -rf "$SB"' EXIT
 mkdir -p "$SB/home/bin" "$SB/home/config" "$SB/home/tools" "$SB/stub"
 cp "$ROOT/bin/caution" "$SB/home/bin/caution"
 cp "$ROOT/config/starship.toml" "$SB/home/config/starship.toml"
+cp "$ROOT/config/themes.conf" "$SB/home/config/themes.conf"
+cp "$ROOT/config/styles.conf" "$SB/home/config/styles.conf"
 cp "$ROOT/VERSION" "$SB/home/VERSION"
 chmod +x "$SB/home/bin/caution"
 for t in starship zoxide fzf; do
