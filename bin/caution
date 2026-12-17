@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# caution design :: control CLI
+set -u
+
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CAUTION_HOME="${CAUTION_HOME:-$(cd "$SELF/.." && pwd)}"
+CONFIG="$CAUTION_HOME/config/starship.toml"
+ACTIVE="$CAUTION_HOME/active/starship.toml"
+CACHE="$CAUTION_HOME/cache"
+FONT_SHA256="F2A5EA6CFAB397445FFAB00C0370927B66D61E560A05DB5DB271B42006381C1A"
+
+ok()  { printf ' ok  %s\n' "$*"; }
+bad() { printf ' xx  %s\n' "$*" >&2; }
+
+stamp() {
+  local out
+  out="$(stat -c '%Y|%s' "$1" 2>/dev/null || true)"
+  printf '%s' "$out"
+}
+
+seed_one() {
+  local name="$1" cmd="$2" bin fp header raw tmp line
+  bin="$(command -v "$name" 2>/dev/null || true)"
+  if [[ -z "$bin" || ! -x "$bin" ]]; then
+    rm -f "$CACHE/$name.zsh"
+    return 0
+  fi
+  fp="$bin|$(stamp "$bin")"
+  header="# caution-cache v1 $fp"
+  raw="$CACHE/.$name.raw.$$"
+  tmp="$CACHE/.$name.tmp.$$"
+  case "$cmd" in
+    starship) "$bin" init zsh > "$raw" 2>/dev/null ;;
+    zoxide)   "$bin" init zsh > "$raw" 2>/dev/null ;;
+    fzf)      "$bin" --zsh   > "$raw" 2>/dev/null ;;
+  esac
+  if [[ ! -s "$raw" ]]; then rm -f "$raw" "$tmp"; return 0; fi
+  {
+    printf '%s\n' "$header"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      case "$line" in
+        RPROMPT=*) continue ;;
+        PROMPT2=*) printf '%s\n' "PROMPT2=\$'%{\\e[90m%}↳%{\\e[0m%} '" ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done < "$raw"
+  } > "$tmp"
+  mv -f "$tmp" "$CACHE/$name.zsh"
+  rm -f "$raw"
+  ok "cache: $name"
+}
+
+cmd_apply() {
+  [[ -r "$CONFIG" ]] || { bad "missing $CONFIG"; return 1; }
+  mkdir -p "$(dirname "$ACTIVE")" "$CACHE" 2>/dev/null || true
+  local tmp="$ACTIVE.tmp.$$"
+  if ! cp "$CONFIG" "$tmp"; then bad "config write failed"; return 1; fi
+  if ! mv -f "$tmp" "$ACTIVE"; then bad "config write failed"; return 1; fi
+  ok "active config built"
+  local n
+  for n in starship zoxide fzf; do seed_one "$n" "$n"; done
+  return 0
+}
+
+cmd_status() {
+  printf 'home       : %s\n' "$CAUTION_HOME"
+  printf 'config     : %s\n' "$CONFIG"
+  printf 'active     : %s\n' "$([ -r "$ACTIVE/starship.toml" ] && printf built || printf missing)"
+  local n=0 f
+  for f in "$CACHE"/*.zsh; do [ -f "$f" ] && n=$((n + 1)); done
+  printf 'cache      : %s\n' "$n"
+  return 0
+}
+
+cmd_doctor() {
+  local fail=0
+  case "${PREFIX:-}" in *com.termux*) ok "termux prefix" ;; *) bad "prefix: ${PREFIX:-unset}"; fail=1 ;; esac
+  for t in starship zsh fzf git; do
+    if command -v "$t" >/dev/null 2>&1; then ok "pkg: $t"; else bad "pkg: $t"; fail=1; fi
+  done
+  if [[ -f "$HOME/.termux/font.ttf" ]]; then
+    local sum
+    sum="$(sha256sum "$HOME/.termux/font.ttf" 2>/dev/null | awk '{print $1}' | tr '[:lower:]' '[:upper:]')"
+    if [[ "$sum" = "$FONT_SHA256" ]]; then ok "nerd font"; else bad "font checksum"; fail=1; fi
+  else bad "font missing"; fail=1; fi
+  if grep -q '# >>> caution >>>' "$HOME/.zshrc" 2>/dev/null; then ok "zshrc block"; else bad "zshrc block"; fail=1; fi
+  for t in starship zoxide fzf; do
+    if command -v "$t" >/dev/null 2>&1 && [[ -s "$CACHE/$t.zsh" ]]; then ok "cache: $t"; else bad "cache: $t"; fail=1; fi
+  done
+  if [[ -r "$ACTIVE/starship.toml" ]]; then
+    if STARSHIP_SHELL=zsh STARSHIP_CONFIG="$ACTIVE/starship.toml" starship prompt --path "$HOME" --status 0 >/dev/null 2>&1; then
+      ok "starship render"
+    else bad "starship render"; fail=1; fi
+  else bad "active config"; fail=1; fi
+  return "$fail"
+}
+
+case "${1:-help}" in
+  apply)  cmd_apply ;;
+  status) cmd_status ;;
+  doctor) cmd_doctor ;;
+  version|-V|--version) printf '%s\n' "$(tr -d '[:space:]' < "$CAUTION_HOME/VERSION" 2>/dev/null || printf dev)" ;;
+  help|-h|--help)
+    sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+    printf 'usage: caution [apply|status|doctor|version|help]\n' ;;
+  *) bad "unknown command: $1"; exit 1 ;;
+esac
