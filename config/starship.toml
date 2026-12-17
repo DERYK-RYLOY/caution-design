@@ -2,10 +2,11 @@
 palette = "caution"
 add_newline = false
 
-format = "[](fg:accent)$username[](fg:accent bg:accent2)$directory( [](fg:accent2 bg:git)$git_branch[ ](bg:git)$git_status )( [](fg:accent2 bg:blue)$python$nodejs$rust$golang[ ](bg:blue))[](fg:accent2 bg:blue)[ ](bg:blue)[](fg:blue bg:aqua)[ ](bg:aqua)[](fg:aqua bg:bg1)$time[ ](fg:bg1)$line_break$character"
+format = "[](fg:bg0 bg:accent)$username[](fg:accent bg:accent2)$directory( [](fg:accent2 bg:git)$git_branch[ ](bg:git)$git_status )( [](fg:accent2 bg:blue)$python$nodejs$rust$golang[ ](bg:blue))[](fg:accent2 bg:blue)[ ](bg:blue)[](fg:blue bg:aqua)[ ](bg:aqua)[](fg:aqua bg:bg1)$time[](fg:bg0 bg:bg1)$line_break$character"
 
 [palettes.caution]
 fg0 = "#fbf1c7"
+bg0 = "#000000"
 bg1 = "#3c3836"
 bg3 = "#665c54"
 blue = "#458588"
