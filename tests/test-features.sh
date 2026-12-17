@@ -42,14 +42,14 @@ run duration on >/dev/null 2>&1
 
 THIN="$(printf '\356\202\261')"
 count_thin() { { grep -oF "$THIN" "$SB/home/active/starship.toml" || true; } | wc -l | tr -d ' '; }
-check "default 5 stripes per pill end" "$([ "$(count_thin)" -eq 15 ] && echo yes || echo no)"
-check "stripes use theme colors" "$(grep -qF "](fg:accent2 bg:accent)" "$SB/home/active/starship.toml" && echo yes || echo no)"
+check "default 5 stripes at the end only" "$([ "$(count_thin)" -eq 5 ] && echo yes || echo no)"
+check "lines are pill color, theme colors between" "$(grep -qF "](fg:bg1 bg:accent)" "$SB/home/active/starship.toml" && grep -qF "](fg:bg1 bg:accent2)" "$SB/home/active/starship.toml" && echo yes || echo no)"
 run stripes off >/dev/null 2>&1
 check "stripes off removes them" "$([ "$(count_thin)" -eq 0 ] && echo yes || echo no)"
 run stripes 3 >/dev/null 2>&1
-check "stripes 3 gives 9" "$([ "$(count_thin)" -eq 9 ] && echo yes || echo no)"
+check "stripes 3 gives 3" "$([ "$(count_thin)" -eq 3 ] && echo yes || echo no)"
 run stripes on >/dev/null 2>&1
-check "stripes on restores 15" "$([ "$(count_thin)" -eq 15 ] && echo yes || echo no)"
+check "stripes on restores 5" "$([ "$(count_thin)" -eq 5 ] && echo yes || echo no)"
 
 check "30 themes listed" "$([ "$(run themes | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"
 check "30 styles listed" "$([ "$(run styles | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"

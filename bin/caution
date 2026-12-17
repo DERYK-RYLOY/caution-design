@@ -77,23 +77,18 @@ style_lookup() {
 
 # ---------------------------------------------------------------- generator
 
-# thin chevron glyphs (U+E0B1) in theme colors, right before each pill end
+# thin chevron lines (U+E0B1) cut in the pill color, theme colors between them,
+# drawn once at the very end of the bar just before the final curve
 stripes_for() {
   local bg="$1" n="${STRIPES:-5}" i col g
-  local -a cols
-  case "$bg" in
-    accent)  cols=(accent2 fg0 green red bg1) ;;
-    accent2) cols=(accent fg0 green red bg1) ;;
-    bg1)     cols=(accent accent2 green red fg0) ;;
-    *) cols=(accent accent2 green red fg0) ;;
-  esac
+  local -a cols=(accent accent2 green red fg0)
   g="$(printf '\356\202\261')"
   case "$n" in ''|*[!0-9]*) n=5 ;; esac
   (( n > 12 )) && n=12
   (( n < 1 )) && return 0
   for ((i = 0; i < n; i++)); do
     col="${cols[$((i % 5))]}"
-    printf '[%s](fg:%s bg:%s)' "$g" "$col" "$bg"
+    printf '[%s](fg:%s bg:%s)' "$g" "$bg" "$col"
   done
 }
 
@@ -108,11 +103,9 @@ gen_config() {
   IFS='|' read -r sid sname geom cl cr sep wl wr sdesc <<< "$srow"
 
   local u_style d_style bg_style u_fmt d_fmt gb_fmt gs_fmt dur_fmt time_fmt
-  local f_main sep_style st_a st_a2 st_bg
+  local f_main sep_style st_end
   local trunc_len=1 trunc_sym="" trunc_repo=false
-  st_a="$(stripes_for accent)"
-  st_a2="$(stripes_for accent2)"
-  st_bg="$(stripes_for bg1)"
+  st_end="$(stripes_for bg1)"
 
   case "$DIR_MODE" in
     name)  trunc_len=1;   trunc_sym="";   trunc_repo=false ;;
@@ -133,9 +126,9 @@ gen_config() {
       dur_fmt='[ $duration ]($style)'
       time_fmt='[ $time ]($style)'
       if [ "$geom" = pill ]; then
-        f_main="[${cl}](fg:accent)\$username${st_a}[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status${st_a2}[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_bg}[${cr}](fg:bg1)\$line_break\$character"
+        f_main="[${cl}](fg:accent)\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${cr}](fg:bg1)\$line_break\$character"
       else
-        f_main="\$username${st_a}[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status${st_a2}[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_bg}[${sep}](fg:bg1)\$line_break\$character"
+        f_main="\$username[${sep}](fg:accent bg:accent2)\$directory\$git_branch\$git_status[${sep}](fg:accent2 bg:bg1)\$cmd_duration\$time${st_end}[${sep}](fg:bg1)\$line_break\$character"
       fi
       sep_style=""
       ;;
@@ -469,7 +462,7 @@ case "${1:-help}" in
       '  style <id|name>      switch style and apply' \
       '  clock [on|off|toggle]' \
       '  duration [on|off|toggle]' \
-      '  stripes [on|off|0-12]  thin theme-colored chevrons before each pill end' \
+      '  stripes [on|off|0-12]  thin pill-colored lines with theme colors between, before the final curve' \
       '  dir [name|smart|full]' \
       '  settings           print current settings' \
       '  version | help' ;;

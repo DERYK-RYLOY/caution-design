@@ -3,7 +3,7 @@
 palette = "caution"
 add_newline = false
 
-format = "[](fg:accent)$username[](fg:accent2 bg:accent)[](fg:fg0 bg:accent)[](fg:green bg:accent)[](fg:red bg:accent)[](fg:bg1 bg:accent)[](fg:accent bg:accent2)$directory$git_branch$git_status[](fg:accent bg:accent2)[](fg:fg0 bg:accent2)[](fg:green bg:accent2)[](fg:red bg:accent2)[](fg:bg1 bg:accent2)[](fg:accent2 bg:bg1)$cmd_duration$time[](fg:accent bg:bg1)[](fg:accent2 bg:bg1)[](fg:green bg:bg1)[](fg:red bg:bg1)[](fg:fg0 bg:bg1)[](fg:bg1)$line_break$character"
+format = "[](fg:accent)$username[](fg:accent bg:accent2)$directory$git_branch$git_status[](fg:accent2 bg:bg1)$cmd_duration$time[](fg:bg1 bg:accent)[](fg:bg1 bg:accent2)[](fg:bg1 bg:green)[](fg:bg1 bg:red)[](fg:bg1 bg:fg0)[](fg:bg1)$line_break$character"
 
 [palettes.caution]
 fg0 = "#fbf1c7"
