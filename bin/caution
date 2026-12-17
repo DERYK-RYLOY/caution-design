@@ -124,7 +124,7 @@ gen_config() {
       bg_style="bg:bg1 fg:fg0"
       u_fmt='[ $user ]($style)'
       d_fmt='[ $path ]($style)'
-      gb_fmt='[ $branch ]($style)'
+      gb_fmt='[ $symbol ]($style)'
       dur_fmt='[ $duration ]($style)'
       time_fmt='[ $time ]($style)'
       if [ "$geom" = pill ]; then
@@ -141,11 +141,11 @@ gen_config() {
       if [ -n "$wl" ]; then
         u_fmt="[${wl} \$user ${wr}](\$style)"
         d_fmt="[${wl} \$path ${wr}](\$style)"
-        gb_fmt="[${wl} \$branch ${wr}](\$style)"
+        gb_fmt="[${wl} \$symbol ${wr}](\$style)"
       else
         u_fmt='[ $user ]($style)'
         d_fmt='[ $path ]($style)'
-        gb_fmt='[ $branch ]($style)'
+        gb_fmt='[ $symbol ]($style)'
       fi
       dur_fmt='[ $duration ]($style)'
       time_fmt='[ $time ]($style)'
@@ -191,6 +191,7 @@ gen_config() {
     '[git_branch]' \
     "style = \"$d_style\"" \
     "format = '$gb_fmt'" \
+    'symbol = ""' \
     'truncation_length = 10' \
     'truncation_symbol = "…"' \
     '' \

@@ -28,7 +28,8 @@ truncate_to_repo = false
 
 [git_branch]
 style = "bg:accent2 fg:fg0"
-format = '[ $branch ]($style)'
+format = '[ $symbol ]($style)'
+symbol = ""
 truncation_length = 10
 truncation_symbol = "…"
 

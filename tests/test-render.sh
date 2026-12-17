@@ -25,6 +25,7 @@ render() {
     "$STARSHIP_BIN" prompt --path "$(host "$1")" --status 0 2>"$SB/err")
 }
 LEFT="$(printf '\356\202\266')"; RIGHT="$(printf '\356\202\264')"; ARROW="$(printf '\356\202\260')"
+BRANCH="$(printf '\356\202\240')"
 out="$(render "$SB/home")"
 err="$(cat "$SB/err")"
 check "render clean" "$([ -z "$err" ] && echo yes || echo no)"
@@ -47,9 +48,10 @@ if (cd "$SB/repo" && git init -q && git symbolic-ref HEAD refs/heads/main &&
   printf 'extra\n' > "$SB/repo/extra.txt"
   out="$(render "$SB/repo")"; err="$(cat "$SB/err")"
   check "repo render clean" "$([ -z "$err" ] && echo yes || echo no)"
-  check "git branch shown" "$(printf '%s' "$out" | grep -q 'main' && echo yes || echo no)"
+  check "git branch icon shown" "$(printf '%s' "$out" | grep -qF "$BRANCH" && echo yes || echo no)"
   plain="$(printf '%s' "$out" | sed -e 's/\x1b\[[0-9;]*m//g')"
-  check "dirty repo hides git status counts" "$(grep -q 'main' <<< "$plain" && ! grep -qE '[!+↑↓×~]' <<< "$plain" && echo yes || echo no)"
+  check "branch icon replaces branch word" "$(grep -qF "$BRANCH" <<< "$plain" && ! grep -q 'main' <<< "$plain" && echo yes || echo no)"
+  check "dirty repo hides git status counts" "$(! grep -qE '[!+↑↓×~]' <<< "$plain" && echo yes || echo no)"
   a="$(printf '%s' "$out" | { grep -oF "$ARROW" || true; } | wc -l | tr -d ' ')"
   check "two pill chevrons + six stripe chevrons in repo" "$([ "$a" -eq 8 ] && echo yes || echo no)"
 else
