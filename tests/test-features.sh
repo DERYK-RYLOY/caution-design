@@ -40,16 +40,16 @@ run duration off >/dev/null 2>&1
 check "duration off disables module" "$(grep -q 'disabled = true' <<< "$(active_field cmd_duration disabled)" && echo yes || echo no)"
 run duration on >/dev/null 2>&1
 
-THIN="$(printf '\356\202\261')"
-count_thin() { { grep -oF "$THIN" "$SB/home/active/starship.toml" || true; } | wc -l | tr -d ' '; }
-check "default 5 stripes at the end only" "$([ "$(count_thin)" -eq 5 ] && echo yes || echo no)"
-check "lines are pill color, theme colors between" "$(grep -qF "](fg:bg1 bg:accent)" "$SB/home/active/starship.toml" && grep -qF "](fg:bg1 bg:green)" "$SB/home/active/starship.toml" && echo yes || echo no)"
+CHEV="$(printf '\356\202\260')"
+count_chev() { { grep -oF "$CHEV" "$SB/home/active/starship.toml" || true; } | wc -l | tr -d ' '; }
+check "default 5 ribbon bands + return + 2 pill chevrons" "$([ "$(count_chev)" -eq 8 ] && echo yes || echo no)"
+check "ribbon bands cycle theme colors once each" "$(grep -qF "](fg:bg1 bg:accent)" "$SB/home/active/starship.toml" && grep -qF "](fg:accent bg:accent2)" "$SB/home/active/starship.toml" && grep -qF "](fg:fg0 bg:bg1)" "$SB/home/active/starship.toml" && echo yes || echo no)"
 run stripes off >/dev/null 2>&1
-check "stripes off removes them" "$([ "$(count_thin)" -eq 0 ] && echo yes || echo no)"
+check "stripes off leaves only pill chevrons" "$([ "$(count_chev)" -eq 2 ] && echo yes || echo no)"
 run stripes 3 >/dev/null 2>&1
-check "stripes 3 gives 3" "$([ "$(count_thin)" -eq 3 ] && echo yes || echo no)"
+check "stripes 3 gives 3 bands + return" "$([ "$(count_chev)" -eq 6 ] && echo yes || echo no)"
 run stripes on >/dev/null 2>&1
-check "stripes on restores 5" "$([ "$(count_thin)" -eq 5 ] && echo yes || echo no)"
+check "stripes on restores 5 bands" "$([ "$(count_chev)" -eq 8 ] && echo yes || echo no)"
 
 check "30 themes listed" "$([ "$(run themes | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"
 check "30 styles listed" "$([ "$(run styles | tail -n +2 | wc -l | tr -d ' ')" -eq 30 ] && echo yes || echo no)"

@@ -23,9 +23,10 @@ and a one-shot installer. Built for a 59-column phone screen.
 - dark pill = clock and command duration; **clock is off by default** and
   toggled with `caution clock on`; duration appears when a command takes
   1.5s or longer; at the very end of the bar, right before the final curve,
-  a chevron ribbon of thin pill-colored lines with theme colors between them
-  follows the same stepped chevron geometry as the pill transitions (5 bands
-  by default, `caution stripes`)
+  a chevron ribbon steps once through the theme colors (`accent`, `accent2`,
+  `green`, `red`, `fg0`) as clean filled chevrons following the pill contour,
+  then returns to the pill before the rounded cap (5 bands by default,
+  `caution stripes`)
 - `add_newline = false`; prompt is one line plus the green/red `➜` line
 - no decorative gradient bands, no terminal/folder/git/lang/clock icons
 
@@ -45,7 +46,7 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 | clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
 | directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
 | duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
-| stripes | `5` | `caution stripes [on\|off\|0-12]` | end-of-bar chevron ribbon: each band is a filled stepped chevron (U+E0B0) that cycles a theme color (`accent`, `accent2`, `green`, `red`, `fg0`) with one thin pill-colored chevron line (U+E0B1) cut into it, returning to the pill before the final curve |
+| stripes | `5` | `caution stripes [on\|off\|0-12]` | end-of-bar chevron ribbon: one filled chevron step (U+E0B0) per band, chained so each band carries a single theme color (`accent`, `accent2`, `green`, `red`, `fg0`) along the pill contour, then one final step back to the pill before the rounded cap |
 
 ### Themes (30)
 
@@ -150,7 +151,7 @@ caution styles         # list 30 styles, mark current
 caution style 14       # switch style by id or name
 caution clock on       # show the clock; off hides it (default off)
 caution duration off   # hide slow-command duration
-caution stripes 5      # end-of-bar chevron ribbon: theme colors between thin pill-colored lines
+caution stripes 5      # end-of-bar chevron ribbon stepping through theme colors, one per band
 caution dir smart      # name | smart | full
 caution settings       # print current settings
 caution version
@@ -190,5 +191,5 @@ git branch, and status 127 with the real starship binary. The CLI suite
 checks config generation, cache seeding, `RPROMPT` removal, static
 continuation, shell syntax, version, and symlink-resolved home. The features
 suite checks all 30 themes, all 30 styles rendering clean, clock off by
-default and on when toggled, directory modes, duration toggle, and the thin
-theme-colored stripes (count, colors, on/off).
+default and on when toggled, directory modes, duration toggle, and the
+end-of-bar theme-colored stripes (band count, colors, on/off).
