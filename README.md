@@ -22,7 +22,8 @@ and a one-shot installer. Built for a 59-column phone screen.
   configurable (`name`, `smart`, `full`)
 - dark pill = clock and command duration; **clock is off by default** and
   toggled with `caution clock on`; duration appears when a command takes
-  1.5s or longer
+  1.5s or longer; right before each pill's curve, thin chevron lines drawn in
+  the active theme's colors fan out (5 by default, `caution stripes`)
 - `add_newline = false`; prompt is one line plus the green/red `➜` line
 - no decorative gradient bands, no terminal/folder/git/lang/clock icons
 
@@ -42,6 +43,7 @@ Everything is stored in `~/.config/caution/settings.conf` and baked into
 | clock | `off` | `caution clock [on\|off\|toggle]` | off = time hidden entirely |
 | directory | `name` | `caution dir [name\|smart\|full]` | `name` = folder name only, `smart` = `…/name`, `full` = whole path |
 | duration | `on` | `caution duration [on\|off\|toggle]` | shows `2s` after slow commands |
+| stripes | `5` | `caution stripes [on\|off\|0-12]` | thin chevron glyphs (U+E0B1) right before every pill end, cycled through theme colors (accent, accent2, green, red, fg0/bg1) |
 
 ### Themes (30)
 
@@ -146,6 +148,7 @@ caution styles         # list 30 styles, mark current
 caution style 14       # switch style by id or name
 caution clock on       # show the clock; off hides it (default off)
 caution duration off   # hide slow-command duration
+caution stripes 5      # thin theme-colored chevrons before each pill end (0 = off)
 caution dir smart      # name | smart | full
 caution settings       # print current settings
 caution version
@@ -185,4 +188,5 @@ git branch, and status 127 with the real starship binary. The CLI suite
 checks config generation, cache seeding, `RPROMPT` removal, static
 continuation, shell syntax, version, and symlink-resolved home. The features
 suite checks all 30 themes, all 30 styles rendering clean, clock off by
-default and on when toggled, directory modes, and duration toggle.
+default and on when toggled, directory modes, duration toggle, and the thin
+theme-colored stripes (count, colors, on/off).
