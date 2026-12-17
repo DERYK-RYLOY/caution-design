@@ -34,6 +34,8 @@ for t in starship zoxide fzf; do
   check "cache seeded: $t" "$([ -s "$SB/home/cache/$t.zsh" ] && echo yes || echo no)"
   check "cache header: $t" "$(head -1 "$SB/home/cache/$t.zsh" | grep -q '^# caution-cache v1 ' && echo yes || echo no)"
 done
+warm_out="$(PATH="$SB/stub:$PATH" CAUTION_HOME="$SB/home" bash "$SB/home/bin/caution" apply)"
+check "warm apply reuses cached init scripts" "$(! grep -q 'cache:' <<< "$warm_out" && echo yes || echo no)"
 check "no right prompt call" "$(grep -q 'RPROMPT' "$SB/home/cache/starship.zsh" && echo no || echo yes)"
 check "static continuation" "$(grep -q '↳' "$SB/home/cache/starship.zsh" && echo yes || echo no)"
 if command -v zsh >/dev/null 2>&1; then

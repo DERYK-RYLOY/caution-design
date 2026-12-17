@@ -2,9 +2,20 @@
 # caution design :: control CLI
 set -u
 
-SELF="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")"
-SELF="$(cd "$(dirname "$SELF")" && pwd)"
-CAUTION_HOME="${CAUTION_HOME:-$(cd "$SELF/.." && pwd)}"
+if [ -z "${CAUTION_HOME:-}" ]; then
+  _src="${BASH_SOURCE[0]}"
+  case "$_src" in
+    */*) ;;
+    *) _src="$(command -v -- "$_src" 2>/dev/null || printf '%s' "$_src")" ;;
+  esac
+  if [ -L "$_src" ]; then
+    _src="$(readlink -f -- "$_src" 2>/dev/null || printf '%s' "$_src")"
+  fi
+  _dir="${_src%/*}"
+  [ "$_dir" = "$_src" ] && _dir="."
+  CAUTION_HOME="$(cd "$_dir/.." && pwd)"
+  unset _src _dir
+fi
 CONFIG_DIR="$CAUTION_HOME/config"
 THEMES="$CONFIG_DIR/themes.conf"
 STYLES="$CONFIG_DIR/styles.conf"
@@ -51,10 +62,8 @@ load_settings() {
 }
 
 save_settings() {
-  local tmp="$SETTINGS.tmp.$$"
   printf 'THEME=%s\nSTYLE=%s\nCLOCK=%s\nDIR_MODE=%s\nDURATION=%s\nSTRIPES=%s\nICON=%s\n' \
-    "$THEME" "$STYLE" "$CLOCK" "$DIR_MODE" "$DURATION" "$STRIPES" "$ICON" > "$tmp" &&
-    mv -f "$tmp" "$SETTINGS"
+    "$THEME" "$STYLE" "$CLOCK" "$DIR_MODE" "$DURATION" "$STRIPES" "$ICON" > "$SETTINGS"
 }
 
 theme_lookup() {
@@ -66,21 +75,17 @@ theme_lookup() {
 }
 
 style_lookup() {
-  local row
+  local row id sname
   while IFS= read -r row; do
-    case "${row%%|*}" in
-      "$1") printf '%s' "$row"; return 0 ;;
-    esac
-    case "$row" in
-      *"|$1|"*) printf '%s' "$row"; return 0 ;;
-    esac
+    IFS='|' read -r id sname _ <<< "$row"
+    if [ "$id" = "$1" ] || [ "$sname" = "$1" ]; then printf '%s' "$row"; return 0; fi
   done < "$STYLES"
   return 1
 }
 
 icon_lookup() {
-  local iid iname iglyph inf icat want
-  want="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  local iid iname iglyph inf icat
+  local want="${1,,}"
   while IFS='|' read -r iid iname iglyph inf icat; do
     [ -n "$iid" ] || continue
     case "$iid" in \#*) continue ;; esac
@@ -103,13 +108,14 @@ stripes_for() {
   g0="$(printf '\356\202\260')"
   case "$n" in ''|*[!0-9]*) n=5 ;; esac
   (( n > 12 )) && n=12
-  (( n < 1 )) && return 0
+  (( n < 1 )) && { CAUTION_STRIPES=""; return 0; }
+  CAUTION_STRIPES=""
   for ((i = 0; i < n; i++)); do
     col="${cols[$((i % 5))]}"
-    printf '[%s](fg:%s bg:%s)' "$g0" "$prev" "$col"
+    CAUTION_STRIPES+="[${g0}](fg:${prev} bg:${col})"
     prev="$col"
   done
-  printf '[%s](fg:%s bg:bg1)' "$g0" "$prev"
+  CAUTION_STRIPES+="[${g0}](fg:${prev} bg:bg1)"
 }
 
 gen_config() {
@@ -134,7 +140,8 @@ gen_config() {
   local u_style d_style bg_style u_fmt d_fmt gb_fmt dur_fmt time_fmt
   local f_main sep_style st_end
   local trunc_len=1 trunc_sym="" trunc_repo=false
-  st_end="$(stripes_for bg1)"
+  stripes_for
+  st_end="$CAUTION_STRIPES"
 
   case "$DIR_MODE" in
     name)  trunc_len=1;   trunc_sym="";   trunc_repo=false ;;
@@ -255,17 +262,25 @@ gen_config() {
 # ---------------------------------------------------------------- commands
 
 seed_one() {
-  local name="$1" cmd="$2" bin fp header raw tmp line
+  local name="$1" bin cache existing fp header raw tmp line
   bin="$(command -v "$name" 2>/dev/null || true)"
   if [[ -z "$bin" || ! -x "$bin" ]]; then
     rm -f "$CACHE/$name.zsh"
     return 0
   fi
+  cache="$CACHE/$name.zsh"
+  if [[ -s "$cache" && ! "$bin" -nt "$cache" ]]; then
+    existing=""
+    IFS= read -r existing < "$cache" || true
+    case "$existing" in
+      "# caution-cache v1 $bin|"*) return 0 ;;
+    esac
+  fi
   fp="$bin|$(stamp "$bin")"
   header="# caution-cache v1 $fp"
   raw="$CACHE/.$name.raw.$$"
   tmp="$CACHE/.$name.tmp.$$"
-  case "$cmd" in
+  case "$name" in
     starship) "$bin" init zsh > "$raw" 2>/dev/null ;;
     zoxide)   "$bin" init zsh > "$raw" 2>/dev/null ;;
     fzf)      "$bin" --zsh   > "$raw" 2>/dev/null ;;
@@ -289,12 +304,13 @@ seed_one() {
 cmd_apply() {
   load_settings
   local tmp="$ACTIVE.tmp.$$"
-  mkdir -p "$(dirname "$ACTIVE")" "$CACHE" 2>/dev/null || true
+  [ -d "${ACTIVE%/*}" ] || mkdir -p "${ACTIVE%/*}" 2>/dev/null || true
+  [ -d "$CACHE" ] || mkdir -p "$CACHE" 2>/dev/null || true
   if ! gen_config > "$tmp"; then rm -f "$tmp"; return 1; fi
   if ! mv -f "$tmp" "$ACTIVE"; then bad "config write failed"; rm -f "$tmp"; return 1; fi
   ok "active config built (theme=$THEME style=$STYLE clock=$CLOCK dir=$DIR_MODE icon=$ICON)"
   local n
-  for n in starship zoxide fzf; do seed_one "$n" "$n"; done
+  for n in starship zoxide fzf; do seed_one "$n"; done
   return 0
 }
 
@@ -332,10 +348,14 @@ cmd_doctor() {
   for t in starship zoxide fzf; do
     if command -v "$t" >/dev/null 2>&1 && [[ -s "$CACHE/$t.zsh" ]]; then ok "cache: $t"; else bad "cache: $t"; fail=1; fi
   done
+  case "$CLOCK" in on|off) ok "clock: $CLOCK" ;; *) bad "clock: $CLOCK"; fail=1 ;; esac
+  case "$DURATION" in on|off) ok "duration: $DURATION" ;; *) bad "duration: $DURATION"; fail=1 ;; esac
+  case "$DIR_MODE" in name|smart|full) ok "dir: $DIR_MODE" ;; *) bad "dir: $DIR_MODE"; fail=1 ;; esac
+  case "$STRIPES" in 0|1|2|3|4|5|6|7|8|9|10|11|12) ok "stripes: $STRIPES" ;; *) bad "stripes: $STRIPES"; fail=1 ;; esac
   if theme_lookup "$THEME" >/dev/null; then ok "theme: $THEME"; else bad "theme: $THEME"; fail=1; fi
   if style_lookup "$STYLE" >/dev/null; then ok "style: $STYLE"; else bad "style: $STYLE"; fail=1; fi
   case "$ICON" in
-    off|none) ok "icon: off" ;;
+    ''|off|none) ok "icon: off" ;;
     *) if icon_lookup "$ICON" >/dev/null; then ok "icon: $ICON"; else bad "icon: $ICON"; fail=1; fi ;;
   esac
   if [[ -r "$ACTIVE" ]]; then
@@ -380,7 +400,7 @@ cmd_icons() {
     printf '  %s %-14s %s  %-14s %-20s %s\n' "$cur" "$iid" "$iglyph" "$iname" "$icat" "$inf"
   done < "$ICONS"
   if [ "$ICON" = off ] || [ "$ICON" = none ]; then off_cur="*"; else off_cur=" "; fi
-  printf '  %s %-14s   %-14s %-20s %s\n' "$off_cur" "off" "No icon" "-" "disable user pill icon"
+  printf '  %s %-14s %s  %-14s %-20s %s\n' "$off_cur" "off" "-" "No icon" "-" "disable user pill icon"
 }
 
 cmd_set_theme() {
@@ -496,7 +516,6 @@ cmd_stripes() {
 }
 
 # cmd_toggle writes its result into REPLY
-
 case "${1:-help}" in
   apply)    cmd_apply ;;
   status)   cmd_status ;;
@@ -512,25 +531,29 @@ case "${1:-help}" in
   stripes)  cmd_stripes "${2:-}" ;;
   dir)      cmd_dir "${2:-}" ;;
   settings) cmd_settings ;;
-  version|-V|--version) printf '%s\n' "$(tr -d '[:space:]' < "$CAUTION_HOME/VERSION" 2>/dev/null || printf dev)" ;;
+  version|-V|--version)
+    _v=dev
+    IFS= read -r _v < "$CAUTION_HOME/VERSION" 2>/dev/null || true
+    _v="${_v//[[:space:]]/}"
+    printf '%s\n' "${_v:-dev}" ;;
   help|-h|--help)
     printf '%s\n' \
       'caution design :: control CLI' \
       'usage: caution <command> [arg]' \
-      '  apply              rebuild active config + tool caches' \
-      '  status             show home, active state, theme, style, toggles' \
-      '  doctor             health checks' \
-      '  themes               list color themes' \
-      '  theme <name>         switch theme and apply' \
-      '  styles               list the 30 prompt styles' \
-      '  style <id|name>      switch style and apply' \
-      '  icons                list the 15 user-pill icons' \
-      '  icon [id|name|off]   switch user-pill icon (or off) and apply' \
-      '  clock [on|off|toggle]' \
-      '  duration [on|off|toggle]' \
-      '  stripes [on|off|0-12]  end-of-bar chevron ribbon stepping through theme colors' \
-      '  dir [name|smart|full]' \
-      '  settings           print current settings' \
+      '  apply                    rebuild active config + tool caches' \
+      '  status                   show home, active state, theme, style, toggles' \
+      '  doctor                   health checks' \
+      '  themes                   list color themes' \
+      '  theme <name>             switch theme and apply' \
+      '  styles                   list the 30 prompt styles' \
+      '  style <id|name>          switch style and apply' \
+      '  icons                    list the 15 user-pill icons' \
+      '  icon [id|name|off]       switch user-pill icon (or off) and apply' \
+      '  clock [on|off|toggle]    show or hide the clock' \
+      '  duration [on|off|toggle] show or hide slow-command duration' \
+      '  stripes [on|off|0-12]    end-of-bar chevron ribbon through theme colors' \
+      '  dir [name|smart|full]    directory truncation mode' \
+      '  settings                 print current settings' \
       '  version | help' ;;
   *) bad "unknown command: $1"; exit 1 ;;
 esac

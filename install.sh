@@ -58,13 +58,18 @@ case "$PREFIX" in *com.termux*) ;; *)
 esac
 
 if [ "$DRY" = 0 ]; then
-  for c in pkg git starship zsh curl; do
+  for c in pkg git curl; do
     command -v "$c" >/dev/null 2>&1 || { printf 'missing command: %s\n' "$c" >&2; exit 1; }
   done
 fi
 
 if [ "$OPT_UPDATE" = 1 ]; then run pkg update -y >/dev/null 2>&1 || true; fi
-if [ "$DRY" = 0 ]; then pkg install -y starship zsh fzf git curl zoxide termux-api >/dev/null || warn "package install had errors"; fi
+if [ "$DRY" = 0 ]; then
+  pkg install -y starship zsh fzf git curl zoxide termux-api >/dev/null || warn "package install had errors"
+  for c in starship zsh fzf; do
+    command -v "$c" >/dev/null 2>&1 || { printf 'missing command after install: %s\n' "$c" >&2; exit 1; }
+  done
+fi
 ok "packages ready"
 
 if [ "$OPT_FONT" = 1 ]; then

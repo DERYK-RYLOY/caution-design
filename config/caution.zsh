@@ -4,9 +4,7 @@
 #   source "$HOME/.config/caution/config/caution.zsh"
 #   # <<< caution <<<
 
-typeset -g _caution_self="${(%):-%x}"
-export CAUTION_HOME="${CAUTION_HOME:-$(cd "$(dirname "$_caution_self")/.." && pwd)}"
-unset _caution_self
+export CAUTION_HOME="${CAUTION_HOME:-${${(%):-%x}:A:h:h}}"
 export STARSHIP_CONFIG="$CAUTION_HOME/active/starship.toml"
 export PATH="$CAUTION_HOME/bin:$PATH"
 
