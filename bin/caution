@@ -1384,11 +1384,11 @@ cmd_studio() {
 }
 
 cmd_support() {
-  local open=0 force=0 arg url=$SUPPORT_URL
+  local mode=auto arg url=$SUPPORT_URL do_open=0 styled=0
   for arg in "$@"; do
     case "$arg" in
-      --print|--no-open) open=0; force=1 ;;
-      --open) open=2; force=1 ;;
+      --print|--no-open) mode=print ;;
+      --open) mode=open ;;
       -h|--help)
         printf '%s\n' 'caution support :: keep the bench lit' \
           'usage: caution support [--print|--open]' \
@@ -1401,16 +1401,25 @@ cmd_support() {
         return 0 ;;
     esac
   done
-  if [ "$open" = 0 ] && [ "$force" = 0 ] && [ -t 1 ]; then open=1; fi
-  if [ -t 1 ]; then
+  [ -t 1 ] && styled=1
+  case "$mode" in
+    print) do_open=0 ;;
+    open) do_open=1 ;;
+    auto) if [ "$styled" = 1 ]; then do_open=1; fi ;;
+  esac
+  if [ "$do_open" = 1 ] && command -v termux-open-url >/dev/null 2>&1; then
+    termux-open-url "$url" >/dev/null 2>&1 &
+  else
+    do_open=0
+  fi
+  if [ "$styled" = 1 ]; then
     printf '\033[38;2;242;196;48m▐\033[0m \033[1mcaution\033[0m \033[2m· support the work\033[0m\n'
     printf '%s\n' '  free forever · no paywall · donations buy the hours behind the next build' ''
     printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n' 'MTN Uganda Mobile Money' "$SUPPORT_MOMO"
     printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n' 'Bitcoin · BTC' "$SUPPORT_BTC"
     printf '  \033[38;2;242;196;48m▌\033[0m %s\n    %s\n\n' 'USDT · Tron (TRC-20)' "$SUPPORT_USDT"
     printf '  \033[2mcards + QR codes\033[0m %s\n' "$url"
-    if [ "$open" -ge 1 ] && command -v termux-open-url >/dev/null 2>&1; then
-      termux-open-url "$url" >/dev/null 2>&1 &
+    if [ "$do_open" = 1 ]; then
       printf '  \033[2mopening in browser…\033[0m\n'
     else
       printf '  \033[2mopen the studio (caution) and press m, or run: caution support --open\033[0m\n'
